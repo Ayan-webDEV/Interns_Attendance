@@ -67,6 +67,8 @@ export default function Manage({ user }) {
   const [lorGroup, setLorGroup] = useState(null);
   const [individualLorGroup, setIndividualLorGroup] = useState(null);
   const [stipendGroup, setStipendGroup] = useState(null);
+  const [completionPassword, setCompletionPassword] = useState("");
+  const [completionApprovalStep, setCompletionApprovalStep] = useState("first");
   const [groupCategory, setGroupCategory] = useState("active");
   const [groupSearchInput, setGroupSearchInput] = useState("");
   const [appliedGroupSearch, setAppliedGroupSearch] = useState("");
@@ -390,42 +392,54 @@ export default function Manage({ user }) {
       );
       return;
     }
-    if (action === "complete") {
-      const password = prompt(
-        "Enter your admin password to record the first completion approval:",
-      );
-      if (password === null) return;
-      await run(
-        () =>
-          api(`/groups/${g._id}/request-completion`, {
-            method: "POST",
-            body: { password },
-          }),
-        "First approval recorded. A different admin must approve completion.",
-      );
+    // if (action === "complete") {
+    //   const password = prompt(
+    //     "Enter your admin password to record the first completion approval:",
+    //   );
+    //   if (password === null) return;
+    //   await run(
+    //     () =>
+    //       api(`/groups/${g._id}/request-completion`, {
+    //         method: "POST",
+    //         body: { password },
+    //       }),
+    //     "First approval recorded. A different admin must approve completion.",
+    //   );
+    //   return;
+    // }
+    // if (action === "approveComplete") {
+    //   const password = prompt(
+    //     "Enter your admin password to provide the second approval:",
+    //   );
+    //   if (password === null) return;
+    //   await run(async () => {
+    //     await api(`/groups/${g._id}/approve-completion`, {
+    //       method: "POST",
+    //       body: { password },
+    //     });
+    //     const blob = await api(`/groups/${g._id}/archive`, {
+    //       method: "POST",
+    //       body: {},
+    //     });
+    //     saveBlob(
+    //       blob,
+    //       `VELoop-Complete-Archive-Latest-${new Date().toISOString().slice(0, 10)}.csv`,
+    //     );
+    //   }, "Group completed and the cumulative CSV archive was downloaded.");
+    //   return;
+    // }
+
+    // First and second group completion approvals
+    if (action === "complete" || action === "approveComplete") {
+      setTarget(g);
+      setCompletionPassword("");
+
+      setCompletionApprovalStep(action === "complete" ? "first" : "second");
+
+      setModal("groupCompletionApproval");
       return;
     }
-    if (action === "approveComplete") {
-      const password = prompt(
-        "Enter your admin password to provide the second approval:",
-      );
-      if (password === null) return;
-      await run(async () => {
-        await api(`/groups/${g._id}/approve-completion`, {
-          method: "POST",
-          body: { password },
-        });
-        const blob = await api(`/groups/${g._id}/archive`, {
-          method: "POST",
-          body: {},
-        });
-        saveBlob(
-          blob,
-          `VELoop-Complete-Archive-Latest-${new Date().toISOString().slice(0, 10)}.csv`,
-        );
-      }, "Group completed and the cumulative CSV archive was downloaded.");
-      return;
-    }
+
     if (action === "export") {
       await run(async () => {
         const blob = await api(`/groups/${g._id}/archive`, {
@@ -655,6 +669,95 @@ export default function Manage({ user }) {
       await load();
     } catch (e) {
       toast(e.message, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitGroupCompletionApproval = async (e) => {
+    e.preventDefault();
+
+    if (!target?._id) {
+      toast("Group information is missing.", "error");
+      return;
+    }
+
+    const password = completionPassword.trim();
+
+    if (!password) {
+      toast("Please enter your administrator password.", "error");
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      let successMessage = "";
+      let archiveFailed = false;
+
+      // ==========================================
+      // FIRST COMPLETION APPROVAL
+      // ==========================================
+
+      if (completionApprovalStep === "first") {
+        await api(`/groups/${target._id}/request-completion`, {
+          method: "POST",
+          body: { password },
+        });
+
+        successMessage =
+          "First approval recorded. A different administrator must provide the second approval.";
+      }
+
+      // ==========================================
+      // SECOND COMPLETION APPROVAL
+      // ==========================================
+      else {
+        await api(`/groups/${target._id}/approve-completion`, {
+          method: "POST",
+          body: { password },
+        });
+
+        // Generate and download the completed group archive.
+        try {
+          const blob = await api(`/groups/${target._id}/archive`, {
+            method: "POST",
+            body: {},
+          });
+
+          saveBlob(
+            blob,
+            `VELoop-Complete-Archive-Latest-${new Date()
+              .toISOString()
+              .slice(0, 10)}.csv`,
+          );
+
+          successMessage =
+            "Group completed successfully. The cumulative CSV archive has been downloaded.";
+        } catch (archiveError) {
+          archiveFailed = true;
+
+          successMessage = `Group completed, but the archive could not be downloaded: ${
+            archiveError.message || "Please export it separately."
+          }`;
+        }
+      }
+
+      // Close modal and clear authentication details.
+      setModal("");
+      setCompletionPassword("");
+      setTarget(null);
+
+      // Refresh group statuses and counts.
+      await load();
+
+      if (archiveFailed) {
+        toast(successMessage, "error");
+      } else {
+        toast(successMessage);
+      }
+    } catch (error) {
+      toast(error.message || "Approval failed.", "error");
     } finally {
       setBusy(false);
     }
@@ -1433,6 +1536,170 @@ export default function Manage({ user }) {
                 </button>
               </div>
             </form>
+          </Modal>
+        )}
+
+        {/* =====================================================
+    GROUP COMPLETION APPROVAL MODAL
+===================================================== */}
+
+        {modal === "groupCompletionApproval" && (
+          <Modal
+            title={
+              completionApprovalStep === "first"
+                ? "First Completion Approval"
+                : "Second Completion Approval"
+            }
+            close={() => {
+              if (busy) return;
+
+              setModal("");
+              setCompletionPassword("");
+              setTarget(null);
+            }}
+          >
+            <div className={styles.completionApproval}>
+              {/* APPROVAL INTRODUCTION */}
+
+              <div
+                className={`${styles.completionApprovalBanner} ${
+                  completionApprovalStep === "first"
+                    ? styles.completionApprovalBannerFirst
+                    : styles.completionApprovalBannerSecond
+                }`}
+              >
+                <div className={styles.completionApprovalIcon}>
+                  <ShieldCheck size={25} />
+                </div>
+
+                <div className={styles.completionApprovalIntro}>
+                  <span className={styles.completionApprovalStep}>
+                    {completionApprovalStep === "first"
+                      ? "APPROVAL 01 OF 02"
+                      : "APPROVAL 02 OF 02"}
+                  </span>
+
+                  <h3>
+                    {completionApprovalStep === "first"
+                      ? "Initiate Group Completion"
+                      : "Finalize Group Completion"}
+                  </h3>
+
+                  <p>
+                    {completionApprovalStep === "first"
+                      ? "Authenticate your administrator account to record the first completion approval."
+                      : "The first approval has already been recorded. A different administrator must authenticate to finalize this group."}
+                  </p>
+                </div>
+              </div>
+
+              {/* GROUP INFORMATION */}
+
+              <div className={styles.completionApprovalMeta}>
+                <div className={styles.completionApprovalMetaItem}>
+                  <span>Group name</span>
+                  <strong>{target?.name || "—"}</strong>
+                </div>
+
+                <div className={styles.completionApprovalMetaItem}>
+                  <span>Current status</span>
+                  <strong>
+                    {String(target?.status || "—").replace(/_/g, " ")}
+                  </strong>
+                </div>
+
+                <div className={styles.completionApprovalMetaItem}>
+                  <span>Total interns</span>
+                  <strong>{target?.internCount ?? 0}</strong>
+                </div>
+
+                <div className={styles.completionApprovalMetaItem}>
+                  <span>Approval stage</span>
+                  <strong>
+                    {completionApprovalStep === "first"
+                      ? "First administrator"
+                      : "Second administrator"}
+                  </strong>
+                </div>
+              </div>
+
+              {/* IMPORTANT NOTICE */}
+
+              <div className={styles.completionApprovalNotice} role="note">
+                <AlertTriangle size={18} />
+
+                <p>
+                  {completionApprovalStep === "first"
+                    ? "After your approval, another authorized administrator must provide the second approval. The same administrator cannot complete both approval stages."
+                    : "Use a different authorized administrator account from the one used for the first approval. The group will be marked completed after successful verification."}
+                </p>
+              </div>
+
+              {/* PASSWORD AUTHENTICATION */}
+
+              <form
+                className={styles.completionApprovalForm}
+                onSubmit={submitGroupCompletionApproval}
+              >
+                <label className={styles.completionApprovalField}>
+                  <span>
+                    Administrator Password
+                    <strong>*</strong>
+                  </span>
+
+                  <input
+                    type="password"
+                    name="completionAdminPassword"
+                    autoComplete="current-password"
+                    required
+                    autoFocus
+                    value={completionPassword}
+                    onChange={(e) => setCompletionPassword(e.target.value)}
+                    placeholder="Enter your administrator password"
+                    disabled={busy}
+                  />
+
+                  <small>
+                    Your password will be securely verified by the backend.
+                  </small>
+                </label>
+
+                {/* MODAL ACTIONS */}
+
+                <div className={styles.completionApprovalActions}>
+                  <button
+                    type="button"
+                    className={styles.ghost}
+                    disabled={busy}
+                    onClick={() => {
+                      setModal("");
+                      setCompletionPassword("");
+                      setTarget(null);
+                    }}
+                  >
+                    Cancel
+                  </button>
+
+                  <button
+                    type="submit"
+                    className={`${styles.completionApprovalSubmit} ${
+                      completionApprovalStep === "second"
+                        ? styles.completionApprovalSubmitSecond
+                        : ""
+                    }`}
+                    disabled={busy || !completionPassword.trim()}
+                  >
+                    <ShieldCheck size={16} />
+
+                    {busy
+                      ? "Verifying approval..."
+                      : completionApprovalStep === "first"
+                        ? "Submit First Approval"
+                        : "Approve & Complete Group"}
+                  </button>
+                </div>
+              </form>
+            </div>
           </Modal>
         )}
 
