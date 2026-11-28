@@ -205,7 +205,9 @@ router.get(
       group: groupObjectId,
       entryType: "registered",
     })
-      .select("intern referenceYear referenceSuffix status emailStatus")
+      .select(
+        "intern referenceYear referenceSuffix status emailStatus templateName",
+      )
       .lean();
 
     const recordByIntern = new Map(
@@ -247,6 +249,7 @@ router.get(
                 referenceNumber: makeReference(record),
                 status: record.status,
                 emailStatus: record.emailStatus,
+                templateName: record.templateName,
               }
             : null,
         };
@@ -265,7 +268,8 @@ router.post(
   requireAuth,
   requireAdmin,
   asyncHandler(async (req, res) => {
-    const { groupId, internIds, templateName } = req.body || {};
+    // const { groupId, internIds, templateName } = req.body || {};
+    const { groupId, internIds } = req.body || {};
 
     if (!validObjectId(groupId) || !Array.isArray(internIds)) {
       return res.status(400).json({
@@ -293,10 +297,15 @@ router.post(
     // Sequential preparation avoids an uncontrolled burst of database writes.
     for (const internId of ids) {
       try {
+        // const result = await prepareIndividualLorRecord({
+        //   groupId,
+        //   internId,
+        //   templateName,
+        //   createdBy: req.user._id,
+        // });
         const result = await prepareIndividualLorRecord({
           groupId,
           internId,
-          templateName,
           createdBy: req.user._id,
         });
 

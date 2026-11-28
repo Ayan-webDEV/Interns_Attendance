@@ -5,7 +5,8 @@ import Attendance from "../models/Attendance.js";
 import InternshipGroup from "../models/InternshipGroup.js";
 import PromoCode from "../models/PromoCode.js";
 import AppSettings from "../models/AppSettings.js";
-
+import AuditLog from "../models/AuditLog.js";
+import GroupArchive from "../models/GroupArchive.js";
 import { HttpError } from "../utils/httpError.js";
 import { requireAuth, requireAdmin } from "../middleware/auth.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -328,25 +329,178 @@ router.patch(
 /* Admin overview                                                             */
 /* -------------------------------------------------------------------------- */
 
+// router.get(
+//   "/overview",
+//   requireAuth,
+//   requireAdmin,
+//   asyncHandler(async (req, res) => {
+//     const today = getTodayIST();
+
+//     const [
+//       totalInterns,
+//       groups,
+//       activeGroups,
+//       completedGroups,
+//       promoCodes,
+//       attendanceBySession,
+//     ] = await Promise.all([
+//       User.countDocuments({
+//         role: "intern",
+//       }),
+
+//       InternshipGroup.countDocuments(),
+
+//       InternshipGroup.countDocuments({
+//         status: "active",
+//       }),
+
+//       InternshipGroup.countDocuments({
+//         status: "completed",
+//       }),
+
+//       PromoCode.countDocuments({
+//         active: true,
+//       }),
+
+//       Attendance.aggregate([
+//         {
+//           $match: {
+//             dateKey: today,
+//             sessionNumber: {
+//               $in: [1, 2],
+//             },
+//           },
+//         },
+//         {
+//           $group: {
+//             _id: "$sessionNumber",
+
+//             present: {
+//               $sum: {
+//                 $cond: [
+//                   {
+//                     $in: ["$status", PRESENT_STATUSES],
+//                   },
+//                   1,
+//                   0,
+//                 ],
+//               },
+//             },
+
+//             missed: {
+//               $sum: {
+//                 $cond: [
+//                   {
+//                     $in: ["$status", MISSED_STATUSES],
+//                   },
+//                   1,
+//                   0,
+//                 ],
+//               },
+//             },
+
+//             pending: {
+//               $sum: {
+//                 $cond: [
+//                   {
+//                     $eq: ["$status", PENDING_STATUS],
+//                   },
+//                   1,
+//                   0,
+//                 ],
+//               },
+//             },
+//           },
+//         },
+//       ]),
+//     ]);
+
+//     const sessionMap = new Map(
+//       attendanceBySession.map((item) => [
+//         Number(item._id),
+//         {
+//           present: item.present || 0,
+//           missed: item.missed || 0,
+//           pending: item.pending || 0,
+//         },
+//       ]),
+//     );
+
+//     const session1 = sessionMap.get(1) || {
+//       present: 0,
+//       missed: 0,
+//       pending: 0,
+//     };
+
+//     const session2 = sessionMap.get(2) || {
+//       present: 0,
+//       missed: 0,
+//       pending: 0,
+//     };
+
+//     // Retain the original combined count for compatibility.
+//     const presentToday = session1.present + session2.present;
+
+//     res.json({
+//       totalInterns,
+//       groups,
+//       activeGroups,
+//       presentToday,
+//       completedGroups,
+//       activePromoCodes: promoCodes,
+
+//       // New independent session statistics.
+//       attendanceBySession: {
+//         session1,
+//         session2,
+//       },
+
+//       dateKey: today,
+//     });
+//   }),
+// );
+
 router.get(
   "/overview",
   requireAuth,
   requireAdmin,
   asyncHandler(async (req, res) => {
     const today = getTodayIST();
+    const MANUAL_ADDITION = "manual_admin_addition";
 
+    // First collect the overall account and group information.
     const [
       totalInterns,
+      registeredInterns,
+      addedInterns,
       groups,
       activeGroups,
       completedGroups,
+      completedGroupIds,
+      deletedGroupLogs,
+      archivedGroups,
+      existingGroupIds,
       promoCodes,
       attendanceBySession,
     ] = await Promise.all([
+      // Every intern account, including manually added accounts.
       User.countDocuments({
         role: "intern",
       }),
 
+      // Every intern except manually added accounts.
+      User.countDocuments({
+        role: "intern",
+        offerSentStatus: { $ne: MANUAL_ADDITION },
+      }),
+
+      // Accounts specifically tagged as manually added.
+      User.countDocuments({
+        role: "intern",
+        offerSentStatus: MANUAL_ADDITION,
+      }),
+
+      // All currently existing groups.
       InternshipGroup.countDocuments(),
 
       InternshipGroup.countDocuments({
@@ -357,10 +511,33 @@ router.get(
         status: "completed",
       }),
 
+      // Group IDs needed to identify completed-group interns.
+      InternshipGroup.find({
+        status: "completed",
+      }).distinct("_id"),
+
+      // Deleted groups are retained as audit records.
+      // AuditLog.countDocuments({
+      //   action: "group_deleted",
+      // }),
+      // Successful group deletion events.
+      AuditLog.find({
+        action: "group_deleted",
+      })
+        .select("details.groupId")
+        .lean(),
+
+      // Historical archive snapshots.
+      GroupArchive.find({}).select("originalGroupId").lean(),
+
+      // All groups that still exist.
+      InternshipGroup.distinct("_id"),
+
       PromoCode.countDocuments({
         active: true,
       }),
 
+      // Keep the existing session-wise attendance aggregation.
       Attendance.aggregate([
         {
           $match: {
@@ -414,6 +591,213 @@ router.get(
       ]),
     ]);
 
+    /* -------------------------------------------------------------------------- */
+    /* DELETED GROUP COUNT                                                        */
+    /* -------------------------------------------------------------------------- */
+
+    // Track deleted group IDs from successful deletion audit records.
+    const deletedGroupIdSet = new Set(
+      deletedGroupLogs
+        .map((log) => String(log.details?.groupId || ""))
+        .filter(Boolean),
+    );
+
+    // Identify groups which have an archive but no longer exist.
+    const existingGroupIdSet = new Set(
+      existingGroupIds.map((id) => String(id)),
+    );
+
+    for (const archivedGroup of archivedGroups) {
+      const groupId = String(archivedGroup.originalGroupId || "");
+
+      if (groupId && !existingGroupIdSet.has(groupId)) {
+        deletedGroupIdSet.add(groupId);
+      }
+    }
+
+    // Set prevents the same group from being counted twice.
+    const deletedGroups = deletedGroupIdSet.size;
+
+    // Calculate intern categories after obtaining completed group IDs.
+    // const [activeRegisteredInterns, completedInterns, terminatedInterns] =
+    //   await Promise.all([
+    //     // Active accounts, excluding manual additions and interns
+    //     // belonging to completed groups.
+    //     User.countDocuments({
+    //       role: "intern",
+    //       status: "active",
+    //       offerSentStatus: { $ne: MANUAL_ADDITION },
+    //       group: { $nin: completedGroupIds },
+    //     }),
+
+    //     // Registered, non-terminated interns in completed groups.
+    //     User.countDocuments({
+    //       role: "intern",
+    //       offerSentStatus: { $ne: MANUAL_ADDITION },
+    //       status: { $ne: "terminated" },
+    //       group: { $in: completedGroupIds },
+    //     }),
+
+    //     // Include both termination indicators for consistency.
+    //     User.countDocuments({
+    //       role: "intern",
+    //       $or: [{ status: "terminated" }, { "termination.isTerminated": true }],
+    //     }),
+    //   ]);
+
+    // const [
+    //   activeRegisteredInterns,
+    //   activeAddedInterns,
+    //   completedInterns,
+    //   terminatedInterns,
+    // ] = await Promise.all([
+    //   // Active registered interns, excluding manually added accounts
+    //   // and completed groups.
+    //   User.countDocuments({
+    //     role: "intern",
+    //     status: "active",
+    //     offerSentStatus: { $ne: MANUAL_ADDITION },
+    //     group: { $nin: completedGroupIds },
+    //   }),
+
+    //   // Active manually added interns, excluding completed groups.
+    //   User.countDocuments({
+    //     role: "intern",
+    //     status: "active",
+    //     offerSentStatus: MANUAL_ADDITION,
+    //     group: { $nin: completedGroupIds },
+    //   }),
+
+    //   // Registered interns in completed groups.
+    //   User.countDocuments({
+    //     role: "intern",
+    //     offerSentStatus: { $ne: MANUAL_ADDITION },
+    //     status: { $ne: "terminated" },
+    //     group: { $in: completedGroupIds },
+    //   }),
+
+    //   // Terminated interns.
+    //   User.countDocuments({
+    //     role: "intern",
+    //     $or: [{ status: "terminated" }, { "termination.isTerminated": true }],
+    //   }),
+    // ]);
+
+    const [
+      activeRegisteredInternIds,
+      activeRegisteredInterns,
+      activeAddedInterns,
+      completedInterns,
+      terminatedInterns,
+    ] = await Promise.all([
+      // Exact IDs used for registered-only attendance statistics.
+      User.distinct("_id", {
+        role: "intern",
+        status: "active",
+        offerSentStatus: { $ne: MANUAL_ADDITION },
+        group: { $nin: completedGroupIds },
+      }),
+
+      // Active registered interns only.
+      User.countDocuments({
+        role: "intern",
+        status: "active",
+        offerSentStatus: { $ne: MANUAL_ADDITION },
+        group: { $nin: completedGroupIds },
+      }),
+
+      // Active manually added interns.
+      User.countDocuments({
+        role: "intern",
+        status: "active",
+        offerSentStatus: MANUAL_ADDITION,
+        group: { $nin: completedGroupIds },
+      }),
+
+      // Registered interns in completed groups.
+      User.countDocuments({
+        role: "intern",
+        offerSentStatus: { $ne: MANUAL_ADDITION },
+        status: { $ne: "terminated" },
+        group: { $in: completedGroupIds },
+      }),
+
+      // Terminated interns.
+      User.countDocuments({
+        role: "intern",
+        $or: [{ status: "terminated" }, { "termination.isTerminated": true }],
+      }),
+    ]);
+
+    // const activeInternsIncludingAdded =
+    //   activeRegisteredInterns + activeAddedInterns;
+
+    // Combined active registered + active manually added interns.
+    const activeInternsIncludingAdded =
+      activeRegisteredInterns + activeAddedInterns;
+
+    /* -------------------------------------------------------------------------- */
+    /* REGISTERED ACTIVE INTERNS ONLY — SESSION ATTENDANCE                        */
+    /* -------------------------------------------------------------------------- */
+
+    const registeredAttendanceBySession = await Attendance.aggregate([
+      {
+        $match: {
+          dateKey: today,
+          sessionNumber: {
+            $in: [1, 2],
+          },
+
+          // Exclude Added, completed-group and inactive accounts.
+          intern: {
+            $in: activeRegisteredInternIds,
+          },
+        },
+      },
+      {
+        $group: {
+          _id: "$sessionNumber",
+
+          present: {
+            $sum: {
+              $cond: [
+                {
+                  $in: ["$status", PRESENT_STATUSES],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+
+          missed: {
+            $sum: {
+              $cond: [
+                {
+                  $in: ["$status", MISSED_STATUSES],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+
+          pending: {
+            $sum: {
+              $cond: [
+                {
+                  $eq: ["$status", PENDING_STATUS],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+        },
+      },
+    ]);
+
+    // Preserve the current attendance response format.
     const sessionMap = new Map(
       attendanceBySession.map((item) => [
         Number(item._id),
@@ -437,21 +821,61 @@ router.get(
       pending: 0,
     };
 
-    // Retain the original combined count for compatibility.
+    // Registered-only attendance map.
+    const registeredSessionMap = new Map(
+      registeredAttendanceBySession.map((item) => [
+        Number(item._id),
+        {
+          present: item.present || 0,
+          missed: item.missed || 0,
+          pending: item.pending || 0,
+        },
+      ]),
+    );
+
+    const registeredSession1 = registeredSessionMap.get(1) || {
+      present: 0,
+      missed: 0,
+      pending: 0,
+    };
+
+    const registeredSession2 = registeredSessionMap.get(2) || {
+      present: 0,
+      missed: 0,
+      pending: 0,
+    };
+
     const presentToday = session1.present + session2.present;
 
     res.json({
+      // Existing response fields — preserved.
       totalInterns,
       groups,
       activeGroups,
-      presentToday,
       completedGroups,
+      presentToday,
       activePromoCodes: promoCodes,
 
-      // New independent session statistics.
+      // New intern statistics.
+      registeredInterns,
+      addedInterns,
+      activeRegisteredInterns,
+      activeInternsIncludingAdded,
+      completedInterns,
+      terminatedInterns,
+
+      // New group statistic.
+      deletedGroups,
+
+      // Existing attendance statistics — preserved.
       attendanceBySession: {
         session1,
         session2,
+      },
+
+      attendanceBySessionRegistered: {
+        session1: registeredSession1,
+        session2: registeredSession2,
       },
 
       dateKey: today,

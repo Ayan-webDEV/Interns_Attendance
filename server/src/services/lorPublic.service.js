@@ -181,7 +181,8 @@ export const generatePublicLorDownload = async ({ token, referenceNumber }) => {
 
   const expectedReference = validateReference(referenceNumber, record);
 
-  const issueDate = new Date();
+  // const issueDate = new Date();
+  const issueDate = record.issuedAt || new Date();
 
   // Use the exact existing PDF service interface.
   const pdfResult = await generateIndividualLorPdf({
