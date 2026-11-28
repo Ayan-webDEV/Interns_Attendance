@@ -199,6 +199,100 @@ const safeGroup = (g) => {
   delete x.inviteTokenEncrypted;
   return x;
 };
+
+/**
+ * Saves the exact registered-intern selection for one group.
+ *
+ * New selections are saved before previous selections are cleared.
+ * This avoids leaving the group with zero selected interns if the
+ * second database operation fails.
+ */
+async function persistGroupLorSelection(group, rawInternIds) {
+  const ids = [
+    ...new Set(rawInternIds.map((id) => String(id).trim().toLowerCase())),
+  ];
+
+  if (!ids.length || ids.some((id) => !/^[a-f\d]{24}$/i.test(id))) {
+    throw new HttpError(
+      400,
+      "Select valid registered interns for the LOR List.",
+    );
+  }
+
+  const objectIds = ids.map((id) => new mongoose.Types.ObjectId(id));
+
+  // Verify that every selected account belongs to this exact group.
+  const eligibleCount = await User.countDocuments({
+    _id: { $in: objectIds },
+    role: "intern",
+    group: group._id,
+    offerSentStatus: { $ne: "manual_admin_addition" },
+  });
+
+  if (eligibleCount !== objectIds.length) {
+    throw new HttpError(
+      400,
+      "One or more selected interns are not registered in this exact group.",
+    );
+  }
+
+  const selectedAt = new Date();
+
+  // First save the new selection.
+  await User.updateMany(
+    {
+      _id: { $in: objectIds },
+      role: "intern",
+      group: group._id,
+      offerSentStatus: { $ne: "manual_admin_addition" },
+    },
+    {
+      $set: {
+        "lorListSelection.selected": true,
+        "lorListSelection.group": group._id,
+        "lorListSelection.selectedAt": selectedAt,
+      },
+    },
+  );
+
+  // Then clear previously selected users from this same group only.
+  await User.updateMany(
+    {
+      _id: { $nin: objectIds },
+      role: "intern",
+      group: group._id,
+      "lorListSelection.selected": true,
+      "lorListSelection.group": group._id,
+    },
+    {
+      $set: {
+        "lorListSelection.selected": false,
+      },
+    },
+  );
+
+  // Verify that MongoDB actually saved every selected account.
+  const savedCount = await User.countDocuments({
+    _id: { $in: objectIds },
+    role: "intern",
+    group: group._id,
+    "lorListSelection.selected": true,
+    "lorListSelection.group": group._id,
+  });
+
+  if (savedCount !== objectIds.length) {
+    throw new HttpError(
+      500,
+      "The LOR selection could not be verified after saving. Please retry.",
+    );
+  }
+
+  return {
+    selectedAt,
+    selectedCount: savedCount,
+  };
+}
+
 const csvEscape = (v) => `"${String(v ?? "").replaceAll('"', '""')}"`;
 const buildCsv = (archives) => {
   const rows = [
@@ -673,24 +767,633 @@ router.get(
 );
 
 /* -------------------------------------------------------------------------- */
+/* Admin: load registered LOR candidates for this exact group                 */
+/* -------------------------------------------------------------------------- */
+
+router.get(
+  "/:id/lor/candidates",
+  requireAuth,
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      throw new HttpError(400, "Invalid internship group ID.");
+    }
+
+    const group = await InternshipGroup.findById(req.params.id)
+      .select("_id name")
+      .lean();
+
+    if (!group) {
+      throw new HttpError(404, "Group not found.");
+    }
+
+    const groupInterns = await User.find({
+      group: group._id,
+      role: "intern",
+      offerSentStatus: { $ne: "manual_admin_addition" },
+    })
+      .select("_id name email internId domain lorListSelection")
+      .sort({ name: 1, _id: 1 })
+      .lean();
+
+    const interns = groupInterns.map((intern) => ({
+      _id: String(intern._id),
+      name: intern.name || "",
+      email: intern.email || "",
+      internId: intern.internId || "",
+      domain: intern.domain || "",
+
+      selectedForLorList:
+        intern.lorListSelection?.selected === true &&
+        String(intern.lorListSelection?.group || "") === String(group._id),
+    }));
+
+    const selectedCount = interns.filter(
+      (intern) => intern.selectedForLorList,
+    ).length;
+
+    res.setHeader("Cache-Control", "no-store");
+
+    return res.json({
+      group: {
+        id: String(group._id),
+        name: group.name,
+      },
+      totalGroupInterns: groupInterns.length,
+      eligibleCount: interns.length,
+      selectedCount,
+      interns,
+    });
+  }),
+);
+
+/* -------------------------------------------------------------------------- */
 /* Admin: generate LOR selection record PDF                                  */
 /* -------------------------------------------------------------------------- */
+
+// router.post(
+//   "/:id/lor/generate",
+//   requireAuth,
+//   requireAdmin,
+//   asyncHandler(async (req, res) => {
+//     const group = await InternshipGroup.findById(req.params.id);
+
+//     if (!group) {
+//       throw new HttpError(404, "Group not found.");
+//     }
+
+//     const result = await generateLorPdf({
+//       ...req.body,
+//       groupName: String(req.body.groupName || group.name).trim(),
+//     });
+
+//     const safeGroupName = result.groupName
+//       .replace(/[<>:"/\\|?*\x00-\x1F]/g, "-")
+//       .replace(/\s+/g, " ")
+//       .trim()
+//       .slice(0, 90);
+
+//     const filename = `LOR-List-${safeGroupName || "VELoop"}.pdf`;
+
+//     res.setHeader("Content-Type", "application/pdf");
+//     res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+//     res.setHeader("Content-Length", result.pdfBytes.length);
+
+//     res.send(Buffer.from(result.pdfBytes));
+//   }),
+// );
+
+/* -------------------------------------------------------------------------- */
+/* Admin: save registered interns selected for individual LOR issuance        */
+/* -------------------------------------------------------------------------- */
+
+// router.put(
+//   "/:id/lor/selection",
+//   requireAuth,
+//   requireAdmin,
+//   asyncHandler(async (req, res) => {
+//     const { id: groupId } = req.params;
+
+//     if (!mongoose.Types.ObjectId.isValid(groupId)) {
+//       throw new HttpError(400, "Invalid internship group ID.");
+//     }
+
+//     const rawIds = req.body?.internIds;
+
+//     if (!Array.isArray(rawIds) || rawIds.length === 0) {
+//       throw new HttpError(
+//         400,
+//         "Select at least one registered intern for the LOR List.",
+//       );
+//     }
+
+//     if (rawIds.length > 500) {
+//       throw new HttpError(
+//         400,
+//         "You can select a maximum of 500 interns at a time.",
+//       );
+//     }
+
+//     const internIds = rawIds.map((value) => String(value).trim());
+
+//     if (internIds.some((value) => !/^[a-f\d]{24}$/i.test(value))) {
+//       throw new HttpError(400, "One or more selected intern IDs are invalid.");
+//     }
+
+//     const uniqueIds = [...new Set(internIds.map((id) => id.toLowerCase()))];
+
+//     if (uniqueIds.length !== internIds.length) {
+//       throw new HttpError(
+//         400,
+//         "Duplicate interns are not allowed in the LOR List.",
+//       );
+//     }
+
+//     const group = await InternshipGroup.findById(groupId)
+//       .select("_id name")
+//       .lean();
+
+//     if (!group) {
+//       throw new HttpError(404, "Internship group not found.");
+//     }
+
+//     const selectedObjectIds = uniqueIds.map(
+//       (id) => new mongoose.Types.ObjectId(id),
+//     );
+
+//     const session = await mongoose.startSession();
+
+//     try {
+//       await session.withTransaction(async () => {
+//         const eligibleInterns = await User.find({
+//           _id: { $in: selectedObjectIds },
+//           role: "intern",
+//           group: group._id,
+//           offerSentStatus: { $ne: "manual_admin_addition" },
+//         })
+//           .select("_id")
+//           .session(session)
+//           .lean();
+
+//         if (eligibleInterns.length !== selectedObjectIds.length) {
+//           throw new HttpError(
+//             400,
+//             "One or more selected users are not eligible registered interns in this group. Manually added interns cannot be selected here.",
+//           );
+//         }
+
+//         const selectedAt = new Date();
+
+//         // Mark the new selection first. Both operations are inside the same
+//         // transaction, so clients never observe a partially saved selection.
+//         await User.updateMany(
+//           {
+//             _id: { $in: selectedObjectIds },
+//             role: "intern",
+//             group: group._id,
+//           },
+//           {
+//             $set: {
+//               "lorListSelection.selected": true,
+//               "lorListSelection.group": group._id,
+//               "lorListSelection.selectedAt": selectedAt,
+//             },
+//           },
+//           { session },
+//         );
+
+//         // Clear any previous selection for this group that is not in the
+//         // submitted list. Do not clear another group's selection.
+//         await User.updateMany(
+//           {
+//             role: "intern",
+//             group: group._id,
+//             "lorListSelection.selected": true,
+//             "lorListSelection.group": group._id,
+//             _id: { $nin: selectedObjectIds },
+//           },
+//           {
+//             $set: {
+//               "lorListSelection.selected": false,
+//             },
+//           },
+//           { session },
+//         );
+//       });
+
+//       const savedInterns = await User.find({
+//         _id: { $in: selectedObjectIds },
+//         role: "intern",
+//         group: group._id,
+//         "lorListSelection.selected": true,
+//         "lorListSelection.group": group._id,
+//       })
+//         .select("_id name email internId domain lorStatus")
+//         .sort({ name: 1 })
+//         .lean();
+
+//       return res.status(200).json({
+//         message: "Individual LOR selection saved successfully.",
+//         group: {
+//           id: String(group._id),
+//           name: group.name,
+//         },
+//         selectedCount: savedInterns.length,
+//         interns: savedInterns.map((intern) => ({
+//           id: String(intern._id),
+//           name: intern.name,
+//           email: intern.email,
+//           internId: intern.internId,
+//           domain: intern.domain,
+//           lorStatus: intern.lorStatus || "not_issued",
+//         })),
+//       });
+//     } finally {
+//       await session.endSession();
+//     }
+//   }),
+// );
+
+router.put(
+  "/:id/lor/selection",
+  requireAuth,
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    const { id: groupId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(groupId)) {
+      throw new HttpError(400, "Invalid internship group ID.");
+    }
+
+    const rawIds = req.body?.internIds;
+
+    if (!Array.isArray(rawIds) || rawIds.length === 0) {
+      throw new HttpError(
+        400,
+        "Select at least one registered intern for the LOR List.",
+      );
+    }
+
+    if (rawIds.length > 500) {
+      throw new HttpError(
+        400,
+        "You can select a maximum of 500 interns at a time.",
+      );
+    }
+
+    const ids = rawIds.map((value) => String(value).trim());
+
+    if (ids.some((id) => !/^[a-f\d]{24}$/i.test(id))) {
+      throw new HttpError(400, "One or more selected intern IDs are invalid.");
+    }
+
+    if (new Set(ids.map((id) => id.toLowerCase())).size !== ids.length) {
+      throw new HttpError(
+        400,
+        "Duplicate interns are not allowed in the LOR List.",
+      );
+    }
+
+    const group = await InternshipGroup.findById(groupId)
+      .select("_id name")
+      .lean();
+
+    if (!group) {
+      throw new HttpError(404, "Internship group not found.");
+    }
+
+    const result = await persistGroupLorSelection(group, ids);
+
+    const savedInterns = await User.find({
+      role: "intern",
+      group: group._id,
+      "lorListSelection.selected": true,
+      "lorListSelection.group": group._id,
+      offerSentStatus: { $ne: "manual_admin_addition" },
+    })
+      .select("_id name email internId domain lorStatus")
+      .sort({ name: 1 })
+      .lean();
+
+    console.info("[LOR] Group selection saved", {
+      groupId: String(group._id),
+      selectedCount: result.selectedCount,
+    });
+
+    return res.status(200).json({
+      message: "Individual LOR selection saved successfully.",
+
+      group: {
+        id: String(group._id),
+        name: group.name,
+      },
+
+      selectedCount: result.selectedCount,
+
+      interns: savedInterns.map((intern) => ({
+        id: String(intern._id),
+        name: intern.name,
+        email: intern.email,
+        internId: intern.internId,
+        domain: intern.domain,
+        lorStatus: intern.lorStatus || "not_issued",
+      })),
+    });
+  }),
+);
+
+/* -------------------------------------------------------------------------- */
+/* Admin: generate LOR selection record PDF and persist selection            */
+/* -------------------------------------------------------------------------- */
+
+// router.post(
+//   "/:id/lor/generate",
+//   requireAuth,
+//   requireAdmin,
+//   asyncHandler(async (req, res) => {
+//     const group = await InternshipGroup.findById(req.params.id);
+
+//     if (!group) {
+//       throw new HttpError(404, "Group not found.");
+//     }
+
+//     const submittedInterns = Array.isArray(req.body.interns)
+//       ? req.body.interns
+//       : [];
+
+//     if (!submittedInterns.length) {
+//       throw new HttpError(
+//         400,
+//         "Select interns before generating the LOR list.",
+//       );
+//     }
+
+//     const internIds = submittedInterns.map((intern) =>
+//       String(intern?.internId || "")
+//         .trim()
+//         .toUpperCase(),
+//     );
+
+//     if (internIds.some((id) => !id)) {
+//       throw new HttpError(400, "Every selected intern must have an intern ID.");
+//     }
+
+//     if (new Set(internIds).size !== internIds.length) {
+//       throw new HttpError(400, "Duplicate intern IDs are not allowed.");
+//     }
+
+//     // Only registered interns are eligible for individual LOR selection.
+//     const matchedInterns = await User.find({
+//       group: group._id,
+//       role: "intern",
+//       internId: { $in: internIds },
+//       offerSentStatus: { $ne: "manual_admin_addition" },
+//     }).select("_id internId");
+
+//     if (matchedInterns.length !== internIds.length) {
+//       throw new HttpError(
+//         400,
+//         "One or more selected interns do not belong to this group or are manually added.",
+//       );
+//     }
+
+//     // Generate the existing batch LOR PDF first.
+//     // If PDF generation fails, existing selections remain unchanged.
+//     const result = await generateLorPdf({
+//       ...req.body,
+//       groupName: String(req.body.groupName || group.name).trim(),
+//     });
+
+//     // Confirm that the PDF generator processed the same selection.
+//     const generatedIds = (result.interns || []).map((intern) =>
+//       String(intern.internId || "")
+//         .trim()
+//         .toUpperCase(),
+//     );
+
+//     if (
+//       generatedIds.length !== internIds.length ||
+//       generatedIds.some((id) => !internIds.includes(id))
+//     ) {
+//       throw new HttpError(
+//         400,
+//         "The generated LOR list does not match the selected interns.",
+//       );
+//     }
+
+//     const selectedAt = new Date();
+
+//     // Clear previous selection for this group only.
+//     await User.updateMany(
+//       {
+//         group: group._id,
+//         role: "intern",
+//         "lorListSelection.group": group._id,
+//       },
+//       {
+//         $set: {
+//           "lorListSelection.selected": false,
+//           "lorListSelection.selectedAt": null,
+//         },
+//       },
+//     );
+
+//     // Save the newly confirmed selection.
+//     await User.updateMany(
+//       {
+//         _id: { $in: matchedInterns.map((intern) => intern._id) },
+//         group: group._id,
+//         role: "intern",
+//       },
+//       {
+//         $set: {
+//           "lorListSelection.selected": true,
+//           "lorListSelection.group": group._id,
+//           "lorListSelection.selectedAt": selectedAt,
+//         },
+//       },
+//     );
+
+//     const safeGroupName = result.groupName
+//       .replace(/[<>:"/\\|?*\x00-\x1F]/g, "-")
+//       .replace(/\s+/g, " ")
+//       .trim()
+//       .slice(0, 90);
+
+//     const filename = `LOR-List-${safeGroupName || "VELoop"}.pdf`;
+
+//     res.setHeader("Content-Type", "application/pdf");
+//     res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+//     res.setHeader("Content-Length", result.pdfBytes.length);
+//     res.setHeader("Cache-Control", "no-store");
+
+//     return res.send(Buffer.from(result.pdfBytes));
+//   }),
+// );
 
 router.post(
   "/:id/lor/generate",
   requireAuth,
   requireAdmin,
   asyncHandler(async (req, res) => {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      throw new HttpError(400, "Invalid internship group ID.");
+    }
+
     const group = await InternshipGroup.findById(req.params.id);
 
     if (!group) {
       throw new HttpError(404, "Group not found.");
     }
 
+    const submittedInterns = Array.isArray(req.body?.interns)
+      ? req.body.interns
+      : [];
+
+    if (!submittedInterns.length) {
+      throw new HttpError(
+        400,
+        "Select interns before generating the LOR list.",
+      );
+    }
+
+    // Prefer MongoDB user IDs. Older frontend versions that send only
+    // internId are still supported below.
+    const submittedIds = submittedInterns.map((intern) =>
+      String(intern?._id || intern?.id || "").trim(),
+    );
+
+    const hasCompleteMongoIds = submittedIds.every((id) =>
+      /^[a-f\d]{24}$/i.test(id),
+    );
+
+    let matchedInterns = [];
+
+    if (hasCompleteMongoIds) {
+      if (
+        new Set(submittedIds.map((id) => id.toLowerCase())).size !==
+        submittedIds.length
+      ) {
+        throw new HttpError(400, "Duplicate interns are not allowed.");
+      }
+
+      const found = await User.find({
+        _id: { $in: submittedIds },
+        group: group._id,
+        role: "intern",
+        offerSentStatus: { $ne: "manual_admin_addition" },
+      })
+        .select("_id name email internId domain")
+        .lean();
+
+      const byId = new Map(
+        found.map((intern) => [String(intern._id).toLowerCase(), intern]),
+      );
+
+      // Preserve the user's selected order.
+      matchedInterns = submittedIds
+        .map((id) => byId.get(id.toLowerCase()))
+        .filter(Boolean);
+    } else {
+      // Backward compatibility with the earlier frontend,
+      // which submitted internId but not MongoDB _id.
+      const requestedInternIds = submittedInterns.map((intern) =>
+        String(intern?.internId || intern?.internID || "")
+          .trim()
+          .toUpperCase(),
+      );
+
+      if (requestedInternIds.some((id) => !id)) {
+        throw new HttpError(
+          400,
+          "Every selected intern must have a valid intern ID.",
+        );
+      }
+
+      if (new Set(requestedInternIds).size !== requestedInternIds.length) {
+        throw new HttpError(400, "Duplicate intern IDs are not allowed.");
+      }
+
+      const found = await User.find({
+        group: group._id,
+        role: "intern",
+        internId: { $in: requestedInternIds },
+        offerSentStatus: { $ne: "manual_admin_addition" },
+      })
+        .select("_id name email internId domain")
+        .lean();
+
+      const byInternId = new Map(
+        found.map((intern) => [
+          String(intern.internId || "").toUpperCase(),
+          intern,
+        ]),
+      );
+
+      matchedInterns = requestedInternIds
+        .map((id) => byInternId.get(id))
+        .filter(Boolean);
+    }
+
+    if (matchedInterns.length !== submittedInterns.length) {
+      throw new HttpError(
+        400,
+        "One or more selected interns do not belong to this group or are not eligible registered interns.",
+      );
+    }
+
+    const canonicalInternIds = matchedInterns.map((intern) =>
+      String(intern.internId || "")
+        .trim()
+        .toUpperCase(),
+    );
+
+    if (
+      canonicalInternIds.some((id) => !id) ||
+      new Set(canonicalInternIds).size !== canonicalInternIds.length
+    ) {
+      throw new HttpError(
+        400,
+        "The selected interns have missing or duplicate intern IDs.",
+      );
+    }
+
+    // Generate the PDF using verified database information.
     const result = await generateLorPdf({
       ...req.body,
+
       groupName: String(req.body.groupName || group.name).trim(),
+
+      interns: matchedInterns.map((intern) => ({
+        name: intern.name,
+        internId: intern.internId,
+        email: intern.email,
+        domain: intern.domain,
+      })),
     });
+
+    const generatedIds = (result.interns || []).map((intern) =>
+      String(intern.internId || "")
+        .trim()
+        .toUpperCase(),
+    );
+
+    if (
+      generatedIds.length !== canonicalInternIds.length ||
+      generatedIds.some((id, index) => id !== canonicalInternIds[index])
+    ) {
+      throw new HttpError(
+        400,
+        "The generated LOR list does not match the selected interns.",
+      );
+    }
+
+    // The selection is saved after successful PDF generation.
+    // Older clients that do not call the PUT endpoint are supported too.
+    await persistGroupLorSelection(
+      group,
+      matchedInterns.map((intern) => String(intern._id)),
+    );
 
     const safeGroupName = result.groupName
       .replace(/[<>:"/\\|?*\x00-\x1F]/g, "-")
@@ -703,8 +1406,9 @@ router.post(
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
     res.setHeader("Content-Length", result.pdfBytes.length);
+    res.setHeader("Cache-Control", "no-store");
 
-    res.send(Buffer.from(result.pdfBytes));
+    return res.send(Buffer.from(result.pdfBytes));
   }),
 );
 
