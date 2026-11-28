@@ -167,6 +167,8 @@ export default function ApprovalsPage({
           <span>of {data.length} pending requests</span>
         </div>
 
+        <br />
+
         <button
           type="button"
           className={styles.selectAllButton}
@@ -191,6 +193,16 @@ export default function ApprovalsPage({
           <CheckCircle2 size={16} />
           Approve all in group
         </button>
+
+        <button
+            type="button"
+            className={styles.approveSelectedButton}
+            disabled={!selected.length || busy}
+            onClick={onApproveSelected}
+          >
+            <Check size={17} />
+            {busy ? "Processing..." : `Approve selected (${selected.length})`}
+          </button>
       </section>
 
       <section className={styles.tableCard}>

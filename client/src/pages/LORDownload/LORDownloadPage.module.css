@@ -1,0 +1,573 @@
+
+/* =========================================================
+   VELOOP REWARDS
+   INDIVIDUAL LOR DOWNLOAD PAGE
+   Strict CSS Modules
+========================================================= */
+
+/* Main Layout */
+
+.lorDownloadPage {
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+
+  background:
+    radial-gradient(
+      circle at 10% 10%,
+      rgba(226, 190, 113, 0.13),
+      transparent 32%
+    ),
+    radial-gradient(
+      circle at 90% 90%,
+      rgba(50, 73, 112, 0.08),
+      transparent 35%
+    ),
+    #f5f6f8;
+
+  color: #192337;
+
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+}
+
+.lorDownloadShell {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+/* Header */
+
+.lorDownloadHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.lorDownloadBrand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: #17243a;
+}
+
+.lorDownloadBrandMark {
+  width: 43px;
+  height: 43px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #17243a;
+  color: #f5d89a;
+  font-size: 23px;
+  font-weight: 800;
+}
+
+.lorDownloadBrand > div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lorDownloadBrand strong {
+  font-size: 17px;
+  letter-spacing: 2px;
+  font-weight: 800;
+}
+
+.lorDownloadBrand span {
+  color: #a17b35;
+  font-size: 9px;
+  letter-spacing: 3px;
+  font-weight: 800;
+}
+
+.lorDownloadSecure {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #607086;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Main Card */
+
+.lorDownloadCard {
+  width: 100%;
+  padding: 44px;
+  border: 1px solid #e6e8ed;
+  border-radius: 23px;
+  background: #ffffff;
+
+  box-shadow:
+    0 22px 65px rgba(27, 39, 58, 0.07),
+    0 3px 12px rgba(27, 39, 58, 0.025);
+
+  text-align: center;
+}
+
+.lorDownloadIcon {
+  width: 66px;
+  height: 66px;
+  margin: 0 auto 22px;
+
+  display: grid;
+  place-items: center;
+
+  border-radius: 20px;
+  background: #fbf3e4;
+  color: #a77c31;
+}
+
+.lorDownloadIconError {
+  background: #fff0ef;
+  color: #d34d47;
+}
+
+.lorDownloadEyebrow {
+  margin: 0 0 12px;
+  color: #a17b35;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 2.3px;
+}
+
+.lorDownloadCard h1 {
+  margin: 0;
+  color: #192337;
+  font-size: clamp(25px, 4vw, 34px);
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: -0.9px;
+}
+
+.lorDownloadDescription {
+  max-width: 480px;
+  margin: 15px auto 24px;
+  color: #6c7788;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+/* Security Notice */
+
+.lorDownloadSecurityNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+
+  padding: 15px 17px;
+  margin-bottom: 27px;
+
+  border: 1px solid #eee5d4;
+  border-radius: 12px;
+  background: #fdfaf4;
+
+  color: #7b6747;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.lorDownloadSecurityNote svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: #a17b35;
+}
+
+/* Reference Form */
+
+.lorDownloadForm {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  gap: 11px;
+}
+
+.lorDownloadForm label {
+  color: #344155;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.lorDownloadForm input {
+  width: 100%;
+  height: 54px;
+  padding: 0 16px;
+
+  border: 1px solid #dfe3e9;
+  border-radius: 11px;
+  outline: none;
+
+  background: #ffffff;
+  color: #192337;
+
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: 0.5px;
+
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.lorDownloadForm input::placeholder {
+  color: #a8b0bc;
+  font-weight: 500;
+}
+
+.lorDownloadForm input:focus {
+  border-color: #b58a42;
+  box-shadow: 0 0 0 4px rgba(181, 138, 66, 0.11);
+}
+
+/* Primary Button */
+
+.lorDownloadPrimary {
+  min-height: 53px;
+  width: 100%;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+
+  padding: 13px 20px;
+  margin-top: 9px;
+
+  border: none;
+  border-radius: 11px;
+
+  background: #19283f;
+  color: #ffffff;
+
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 750;
+
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.lorDownloadPrimary:hover:not(:disabled) {
+  background: #263d5d;
+  transform: translateY(-1px);
+  box-shadow: 0 7px 18px rgba(25, 40, 63, 0.15);
+}
+
+.lorDownloadPrimary:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+/* Error and Success Messages */
+
+.lorDownloadMessage {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+
+  padding: 13px 15px;
+  margin-top: 19px;
+
+  border-radius: 10px;
+
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.lorDownloadMessage svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.lorDownloadMessageError {
+  border: 1px solid #f2d4d1;
+  background: #fff5f4;
+  color: #b6423c;
+}
+
+.lorDownloadMessageSuccess {
+  border: 1px solid #d7eadc;
+  background: #f2faf4;
+  color: #287545;
+}
+
+/* Verified Details */
+
+.lorDownloadVerified {
+  padding: 21px;
+  margin-top: 25px;
+
+  border: 1px solid #dcebe0;
+  border-radius: 15px;
+
+  background: #f8fcf9;
+  text-align: left;
+
+  animation: lorFadeIn 0.35s ease;
+}
+
+.lorDownloadVerifiedHeading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+
+  padding-bottom: 17px;
+  border-bottom: 1px solid #e3eee6;
+
+  color: #287545;
+}
+
+.lorDownloadVerifiedHeading > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lorDownloadVerifiedHeading strong {
+  color: #245f3b;
+  font-size: 14px;
+}
+
+.lorDownloadVerifiedHeading span {
+  color: #728578;
+  font-size: 11px;
+}
+
+.lorDownloadDetails {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 19px 0 8px;
+}
+
+.lorDownloadDetails > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.lorDownloadDetails span {
+  color: #778396;
+  font-size: 12px;
+}
+
+.lorDownloadDetails strong {
+  max-width: 65%;
+  color: #25354b;
+  font-size: 12px;
+  font-weight: 750;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* Generate PDF Button */
+
+.lorDownloadGenerate {
+  margin-top: 13px;
+  background: #a77c31;
+  color: #ffffff;
+}
+
+.lorDownloadGenerate:hover:not(:disabled) {
+  background: #896124;
+}
+
+/* PDF Generation Animation */
+
+.lorSpin {
+  animation: lorSpin 1s linear infinite;
+}
+
+.lorDownloadProgress {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 17px;
+
+  color: #778396;
+  font-size: 11px;
+  text-align: center;
+}
+
+.lorDownloadProgressBar {
+  position: relative;
+  height: 5px;
+  width: 100%;
+  overflow: hidden;
+
+  border-radius: 20px;
+  background: #e7eadf;
+}
+
+.lorDownloadProgressBar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 35%;
+
+  border-radius: inherit;
+  background: #b58a42;
+
+  animation: lorProgress 1.5s ease-in-out infinite;
+}
+
+/* Footer */
+
+.lorDownloadFooter {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+
+  margin-top: 32px;
+  padding-top: 21px;
+
+  border-top: 1px solid #eceff2;
+
+  color: #8993a1;
+  font-size: 11px;
+}
+
+.lorDownloadCopyright {
+  margin: 24px 0 0;
+  color: #9aa2ae;
+  font-size: 11px;
+  text-align: center;
+}
+
+/* Animations */
+
+@keyframes lorSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes lorProgress {
+  0% {
+    transform: translateX(-110%);
+  }
+
+  100% {
+    transform: translateX(310%);
+  }
+}
+
+@keyframes lorFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Responsive */
+
+@media (max-width: 600px) {
+  .lorDownloadPage {
+    align-items: flex-start;
+    padding: 24px 14px;
+  }
+
+  .lorDownloadHeader {
+    align-items: flex-start;
+    margin-bottom: 22px;
+  }
+
+  .lorDownloadSecure {
+    font-size: 10px;
+  }
+
+  .lorDownloadBrandMark {
+    width: 38px;
+    height: 38px;
+    font-size: 20px;
+  }
+
+  .lorDownloadBrand strong {
+    font-size: 15px;
+  }
+
+  .lorDownloadCard {
+    padding: 30px 21px;
+    border-radius: 18px;
+  }
+
+  .lorDownloadIcon {
+    width: 58px;
+    height: 58px;
+    border-radius: 17px;
+  }
+
+  .lorDownloadDescription {
+    font-size: 13px;
+  }
+
+  .lorDownloadSecurityNote {
+    padding: 12px;
+  }
+
+  .lorDownloadDetails > div {
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .lorDownloadDetails strong {
+    max-width: 100%;
+    text-align: left;
+  }
+}
+
+@media (max-width: 380px) {
+  .lorDownloadHeader {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .lorDownloadCard {
+    padding: 25px 16px;
+  }
+
+  .lorDownloadCard h1 {
+    font-size: 25px;
+  }
+}
+
+/* Accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+  .lorSpin,
+  .lorDownloadProgressBar::after {
+    animation: none;
+  }
+
+  .lorDownloadPage *,
+  .lorDownloadPage *::before,
+  .lorDownloadPage *::after {
+    transition-duration: 0.01ms !important;
+  }
+}

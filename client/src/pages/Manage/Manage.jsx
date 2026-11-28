@@ -24,6 +24,7 @@ import {
   Trash2,
   ShieldCheck,
   UserRound,
+  X,
   Clock3,
   Check,
   AlertTriangle,
@@ -42,6 +43,7 @@ import CertificatePage from "../Certificate/CertificatePage";
 import ApprovalsPage from "../admin/pages/ApprovalsPage/ApprovalsPage";
 import LORGenerator from "./components/LORGenerator/LORGenerator";
 import StipendListGenerator from "./components/StipendListGenerator/StipendListGenerator";
+import IndividualLORGenerator from "./components/IndividualLOR/IndividualLORGenerator";
 
 const blankGroup = {
   name: "",
@@ -63,7 +65,17 @@ export default function Manage({ user }) {
   const [walletInternSearch, setWalletInternSearch] = useState("");
   const [walletDetailIntern, setWalletDetailIntern] = useState(null);
   const [lorGroup, setLorGroup] = useState(null);
+  const [individualLorGroup, setIndividualLorGroup] = useState(null);
   const [stipendGroup, setStipendGroup] = useState(null);
+  const [groupCategory, setGroupCategory] = useState("active");
+  const [groupSearchInput, setGroupSearchInput] = useState("");
+  const [appliedGroupSearch, setAppliedGroupSearch] = useState("");
+
+  const applyGroupSearch = (value = groupSearchInput) => {
+    setGroupSearchInput(value);
+    setAppliedGroupSearch(value.trim());
+  };
+
   const [data, setData] = useState([]),
     [groups, setGroups] = useState([]),
     [loading, setLoading] = useState(true),
@@ -695,6 +707,33 @@ export default function Manage({ user }) {
         {" "}
       </Loader>
     );
+
+  // Group category counts
+  const groupCounts = {
+    all: groups.length,
+    active: groups.filter((g) => g.status === "active").length,
+    secondApproval: groups.filter((g) => g.status === "completion_pending")
+      .length,
+    completed: groups.filter((g) => g.status === "completed").length,
+    registered: groups.filter((g) => g.status === "registration").length,
+  };
+
+  // Apply selected category and submitted search
+  const normalizedGroupSearch = appliedGroupSearch.trim().toLowerCase();
+
+  const visibleGroups = groups.filter((g) => {
+    const matchesCategory =
+      groupCategory === "all" || g.status === groupCategory;
+
+    const matchesSearch =
+      !normalizedGroupSearch ||
+      String(g.name || "")
+        .toLowerCase()
+        .includes(normalizedGroupSearch);
+
+    return matchesCategory && matchesSearch;
+  });
+
   if (path === "/admin/groups")
     return (
       <div className={styles.page}>
@@ -707,7 +746,7 @@ export default function Manage({ user }) {
             </button>
           }
         />
-        <div className={styles.filters}>
+        {/* <div className={styles.filters}>
           <div className={styles.search}>
             <Search size={16} />
             <input
@@ -723,158 +762,309 @@ export default function Manage({ user }) {
         <div className={styles.groupGrid}>
           {groups
             .filter((g) => g.name?.toLowerCase().includes(search.toLowerCase()))
-            .map((g) => (
-              <article className={styles.groupCard} key={g._id}>
-                <div className={styles.groupCardTop}>
-                  <div className={styles.glyph}>
-                    <Users size={19} />
-                  </div>
-                  <span
-                    className={`${styles.status} ${g.status === "active" ? styles.statusActive : ""}`}
-                  >
-                    {String(g.status || "registration").replace("_", " ")}
-                  </span>
+            .map((g) => ( */}
+
+        {/* GROUP SEARCH */}
+        {/* <form
+          className={styles.groupSearchRow}
+          onSubmit={(e) => {
+            e.preventDefault();
+            setAppliedGroupSearch(groupSearchInput.trim());
+          }}
+        >
+          <div className={styles.search}>
+            <Search size={16} />
+
+            <input
+              type="text"
+              placeholder="Enter group name to search..."
+              value={groupSearchInput}
+              onChange={(e) => setGroupSearchInput(e.target.value)}
+            />
+          </div>
+
+          <button type="submit" className={styles.groupSearchButton}>
+            <Search size={15} />
+            Search
+          </button>
+
+          <button type="button" className={styles.ghost} onClick={load}>
+            <RefreshCw size={15} />
+            Refresh
+          </button>
+        </form> */}
+        <form
+          className={styles.groupSearchRow}
+          onSubmit={(e) => {
+            e.preventDefault();
+            applyGroupSearch();
+          }}
+        >
+          <div className={styles.search}>
+            <Search size={16} />
+
+            <input
+              type="text"
+              placeholder="Enter group name to search..."
+              value={groupSearchInput}
+              onChange={(e) => setGroupSearchInput(e.target.value)}
+            />
+
+            {(groupSearchInput || appliedGroupSearch) && (
+              <button
+                type="button"
+                className={styles.groupSearchClear}
+                onClick={() => applyGroupSearch("")}
+                aria-label="Clear group search"
+                title="Clear search"
+              >
+                <X size={16} />
+              </button>
+            )}
+          </div>
+
+          <button type="submit" className={styles.groupSearchButton}>
+            <Search size={15} />
+            Search
+          </button>
+
+          <button type="button" className={styles.ghost} onClick={load}>
+            <RefreshCw size={15} />
+            Refresh
+          </button>
+        </form>
+
+        {/* GROUP CATEGORY FILTERS */}
+        <div className={styles.groupCategoryBar}>
+          {[
+            {
+              label: "All Groups",
+              value: "all",
+              count: groupCounts.all,
+            },
+            {
+              label: "Active Groups",
+              value: "active",
+              count: groupCounts.active,
+            },
+            {
+              label: "Second Approval",
+              value: "completion_pending",
+              count: groupCounts.secondApproval,
+            },
+            {
+              label: "Completed Groups",
+              value: "completed",
+              count: groupCounts.completed,
+            },
+            {
+              label: "Registered Groups",
+              value: "registration",
+              count: groupCounts.registered,
+            },
+          ].map((category) => (
+            <button
+              key={category.value}
+              type="button"
+              className={`${styles.groupCategoryButton} ${
+                groupCategory === category.value
+                  ? styles.groupCategoryButtonActive
+                  : ""
+              }`}
+              onClick={() => setGroupCategory(category.value)}
+              aria-pressed={groupCategory === category.value}
+            >
+              {category.label}
+
+              <span className={styles.groupCategoryCount}>
+                [{category.count}]
+              </span>
+            </button>
+          ))}
+        </div>
+
+        {/* FILTERED GROUP CARDS */}
+        <div className={styles.groupGrid}>
+          {visibleGroups.map((g) => (
+            <article className={styles.groupCard} key={g._id}>
+              <div className={styles.groupCardTop}>
+                <div className={styles.glyph}>
+                  <Users size={19} />
                 </div>
-                <h3>{g.name}</h3>
-                <p>{g.description || "No group description added yet."}</p>
-                <div className={styles.groupMetrics}>
-                  <div>
-                    <small>Interns</small>
-                    <b>{g.internCount || 0}</b>
-                  </div>
-                  <div>
-                    <small>Duration</small>
-                    <b>{g.durationDays || 28} days</b>
-                  </div>
-                  <div>
-                    <small>Start date</small>
-                    <b>{date(g.actualStartDate || g.plannedStartDate)}</b>
-                  </div>
+                <span
+                  className={`${styles.status} ${g.status === "active" ? styles.statusActive : ""}`}
+                >
+                  {String(g.status || "registration").replace("_", " ")}
+                </span>
+              </div>
+              <h3>{g.name}</h3>
+              <p>{g.description || "No group description added yet."}</p>
+              <div className={styles.groupMetrics}>
+                <div>
+                  <small>Interns</small>
+                  <b>{g.internCount || 0}</b>
                 </div>
-                <div className={styles.cardActions}>
-                  {!["completed", "completion_pending"].includes(g.status) && (
-                    <button onClick={() => openManualIntern(g)}>
-                      <Plus size={14} /> <div>Add Intern</div>
-                    </button>
-                  )}
-                  <button
-                    onClick={async () => {
-                      setTarget(g);
-                      setGroupInterns([]);
-                      setModal("details");
-                      try {
-                        const r = await api(`/groups/${g._id}/interns`);
-                        setGroupInterns(r.interns || []);
-                      } catch (e) {
-                        toast(e.message, "error");
-                      }
-                    }}
-                  >
-                    <Users size={14} /> Details
+                <div>
+                  <small>Duration</small>
+                  <b>{g.durationDays || 28} days</b>
+                </div>
+                <div>
+                  <small>Start date</small>
+                  <b>{date(g.actualStartDate || g.plannedStartDate)}</b>
+                </div>
+              </div>
+              <div className={styles.cardActions}>
+                {!["completed", "completion_pending"].includes(g.status) && (
+                  <button onClick={() => openManualIntern(g)}>
+                    <Plus size={14} /> <div>Add Intern</div>
                   </button>
-                  <button onClick={() => groupAction("invite", g)}>
-                    <LinkIcon size={14} /> Get link
-                  </button>
+                )}
+                <button
+                  onClick={async () => {
+                    setTarget(g);
+                    setGroupInterns([]);
+                    setModal("details");
+                    try {
+                      const r = await api(`/groups/${g._id}/interns`);
+                      setGroupInterns(r.interns || []);
+                    } catch (e) {
+                      toast(e.message, "error");
+                    }
+                  }}
+                >
+                  <Users size={14} /> Details
+                </button>
+                <button onClick={() => groupAction("invite", g)}>
+                  <LinkIcon size={14} /> Get link
+                </button>
 
-                  <button onClick={() => openGroup(g)}>
-                    <Edit3 size={14} /> Edit
-                  </button>
+                <button onClick={() => openGroup(g)}>
+                  <Edit3 size={14} /> Edit
+                </button>
 
-                  <button
-                    onClick={() => groupAction("attendanceExport", g)}
-                    title="Export this group's attendance to Excel"
-                  >
-                    <Download size={14} />
-                    Export Excel
-                  </button>
+                <button
+                  onClick={() => groupAction("attendanceExport", g)}
+                  title="Export this group's attendance to Excel"
+                >
+                  <Download size={14} />
+                  Export Excel
+                </button>
 
-                  <button
-                    onClick={() => groupAction("attendanceToday", g)}
-                    title="Export only today's attendance"
-                  >
-                    <Download size={14} />
-                    Export Today
-                  </button>
+                <button
+                  onClick={() => groupAction("attendanceToday", g)}
+                  title="Export only today's attendance"
+                >
+                  <Download size={14} />
+                  Export Today
+                </button>
 
-                  <button
-                    onClick={() => groupAction("attendanceYesterday", g)}
-                    title="Export only yesterday's attendance"
-                  >
-                    <Download size={14} />
-                    Export Yesterday
-                  </button>
+                <button
+                  onClick={() => groupAction("attendanceYesterday", g)}
+                  title="Export only yesterday's attendance"
+                >
+                  <Download size={14} />
+                  Export Yesterday
+                </button>
 
-                  <button onClick={() => groupAction("reset", g)}>
-                    <RefreshCw size={14} /> Reset link
-                  </button>
+                <button onClick={() => groupAction("reset", g)}>
+                  <RefreshCw size={14} /> Reset link
+                </button>
 
-                  {g.status === "completion_pending" && (
+                {/* {g.status === "completion_pending" && (
                     <button
                       className={styles.greenBtn}
                       onClick={() => groupAction("approveComplete", g)}
                     >
                       <ShieldCheck size={14} /> Second approval
                     </button>
-                  )}
-                  {g.status === "completed" && (
-                    <button onClick={() => groupAction("export", g)}>
-                      <Download size={14} /> Export full CSV
-                    </button>
-                  )}
-                  <button
-                    onClick={() => setLorGroup(g)}
-                    title="Generate Letter of Recommendation selection list"
-                    className={styles.generateLORBtn}
-                  >
-                    <FileText size={14} />
-                    LOR List
+                  )} */}
+                {g.status === "completed" && (
+                  <button onClick={() => groupAction("export", g)}>
+                    <Download size={14} /> Export full CSV
                   </button>
-                  <button
-                    onClick={() => setStipendGroup(g)}
-                    title="Generate the stipend approval list for this group"
-                    className={styles.generateStipendBtn}
-                  >
-                    <Wallet size={14} />
-                    Stipend List
-                  </button>
-                  <div
-                    className={`flex gap-3 mt-1 md:w-full justify-center ${styles.actionCont} `}
-                  >
-                    {g.status === "registration" && (
-                      <button
-                        className={`${styles.greenBtn} w-[60%]`}
-                        onClick={() => groupAction("start", g)}
-                      >
-                        <Play size={14} /> Start internship
-                      </button>
-                    )}
-                    {g.status === "active" && (
-                      <button
-                        className={`${styles.amberBtn} w-[60%]`}
-                        onClick={() => groupAction("complete", g)}
-                      >
-                        <CheckCircle2 size={14} /> Complete group
-                      </button>
-                    )}
+                )}
+                <button
+                  onClick={() => setLorGroup(g)}
+                  title="Generate Letter of Recommendation selection list"
+                  className={styles.generateLORBtn}
+                >
+                  <FileText size={14} />
+                  LOR List
+                </button>
+                <button
+                  onClick={() => setStipendGroup(g)}
+                  title="Generate the stipend approval list for this group"
+                  className={styles.generateStipendBtn}
+                >
+                  <Wallet size={14} />
+                  Stipend List
+                </button>
+                <button
+                  onClick={() => setIndividualLorGroup(g)}
+                  title="Generate and send individual Letters of Recommendation"
+                  className={styles.generateLORBtn}
+                >
+                  <FileText size={14} />
+                  Individual LOR
+                </button>
+                <div
+                  className={`flex gap-3 mt-1 md:w-full justify-center ${styles.actionCont} `}
+                >
+                  {g.status === "registration" && (
                     <button
-                      className={`${styles.dangerBtn} w-[40%]`}
-                      onClick={() => groupAction("delete", g)}
+                      className={`${styles.greenBtn} w-[60%]`}
+                      onClick={() => groupAction("start", g)}
                     >
-                      <Trash2 size={14} /> Delete group
+                      <Play size={14} /> Start internship
                     </button>
-                  </div>
+                  )}
+                  {g.status === "active" && (
+                    <button
+                      className={`${styles.amberBtn} w-[60%]`}
+                      onClick={() => groupAction("complete", g)}
+                    >
+                      <CheckCircle2 size={14} /> Complete group
+                    </button>
+                  )}
+                  {g.status === "completion_pending" && (
+                    <button
+                      className={`${styles.greenBtn} w-[60%]`}
+                      onClick={() => groupAction("approveComplete", g)}
+                    >
+                      <ShieldCheck size={14} /> Second approval
+                    </button>
+                  )}
+                  <button
+                    className={`${styles.dangerBtn} ${g.status !== "registration" && g.status !== "active" && g.status !== "completion_pending" ? "w-full" : "w-[40%]"}`}
+                    onClick={() => groupAction("delete", g)}
+                  >
+                    <Trash2 size={14} /> Delete group
+                  </button>
                 </div>
-              </article>
-            ))}
+              </div>
+            </article>
+          ))}
         </div>
-        {groups.length === 0 && (
-          <Empty text="No groups yet. Create your first group to generate a secure registration link." />
+        {visibleGroups.length === 0 && (
+          <div className={styles.groupEmptyState}>
+            {groups.length === 0
+              ? "No groups yet. Create your first group to generate a secure registration link."
+              : appliedGroupSearch
+                ? "No groups match your search in this category."
+                : "There are no groups in this category yet."}
+          </div>
         )}
         {lorGroup && (
           <LORGenerator
             group={lorGroup}
             onClose={() => setLorGroup(null)}
             onSuccess={() => setLorGroup(null)}
+          />
+        )}
+        {individualLorGroup && (
+          <IndividualLORGenerator
+            group={individualLorGroup}
+            onClose={() => setIndividualLorGroup(null)}
           />
         )}
         {stipendGroup && (

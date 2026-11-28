@@ -47,12 +47,39 @@ function getInternKey(intern) {
   );
 }
 
+// function normalizeGroupIntern(intern) {
+//   return {
+//     name: intern?.name || "",
+//     internId: intern?.internId || intern?.internID || "",
+//     email: intern?.email || "",
+//     domain: intern?.domain || "",
+//   };
+// }
+
+// function normalizeGroupIntern(intern) {
+//   return {
+//     _id: String(intern?._id || intern?.id || ""),
+//     name: intern?.name || "",
+//     internId: intern?.internId || intern?.internID || "",
+//     email: intern?.email || "",
+//     domain: intern?.domain || "",
+//   };
+// }
 function normalizeGroupIntern(intern) {
   return {
+    _id: String(intern?._id || intern?.id || ""),
     name: intern?.name || "",
     internId: intern?.internId || intern?.internID || "",
     email: intern?.email || "",
     domain: intern?.domain || "",
+
+    isManuallyAdded:
+      intern?.isManuallyAdded === true ||
+      intern?.offerSentStatus === "manual_admin_addition",
+
+    offerSentStatus: intern?.offerSentStatus || "",
+
+    selectedForLorList: intern?.selectedForLorList === true,
   };
 }
 
@@ -97,6 +124,8 @@ export default function LORGenerator({ group, onClose, onSuccess }) {
 
   const [loadingInterns, setLoadingInterns] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [savingSelection, setSavingSelection] = useState(false);
+  const [selectionSaved, setSelectionSaved] = useState(false);
 
   const [error, setError] = useState("");
 
@@ -127,9 +156,72 @@ export default function LORGenerator({ group, onClose, onSuccess }) {
     );
 
     setSelectedKeys([]);
+    setSelectionSaved(false);
     setError("");
   }, [template]);
 
+  // const selectedInterns = useMemo(() => {
+  //   const internMap = new Map(
+  //     groupInterns.map((intern) => [getInternKey(intern), intern]),
+  //   );
+
+  //   return selectedKeys
+  //     .map((key) => internMap.get(key))
+  //     .filter(Boolean)
+  //     .map(normalizeGroupIntern);
+  // }, [groupInterns, selectedKeys]);
+
+  // const filteredInterns = useMemo(() => {
+  //   const query = internSearch.trim().toLowerCase();
+
+  //   if (!query) return groupInterns;
+
+  //   return groupInterns.filter((intern) => {
+  //     return [intern.name, intern.email, intern.internId, intern.domain].some(
+  //       (value) =>
+  //         String(value || "")
+  //           .toLowerCase()
+  //           .includes(query),
+  //     );
+  //   });
+  // }, [groupInterns, internSearch]);
+
+  // const registeredGroupInterns = useMemo(
+  //   () =>
+  //     groupInterns.filter(
+  //       (intern) => intern.offerSentStatus !== "manual_admin_addition",
+  //     ),
+  //   [groupInterns],
+  // );
+
+  // const selectedInterns = useMemo(() => {
+  //   const internMap = new Map(
+  //     registeredGroupInterns.map((intern) => [getInternKey(intern), intern]),
+  //   );
+
+  //   return selectedKeys
+  //     .map((key) => internMap.get(key))
+  //     .filter(Boolean)
+  //     .map(normalizeGroupIntern);
+  // }, [registeredGroupInterns, selectedKeys]);
+
+  // const filteredInterns = useMemo(() => {
+  //   const query = internSearch.trim().toLowerCase();
+
+  //   if (!query) return registeredGroupInterns;
+
+  //   return registeredGroupInterns.filter((intern) =>
+  //     [intern.name, intern.email, intern.internId, intern.domain].some(
+  //       (value) =>
+  //         String(value || "")
+  //           .toLowerCase()
+  //           .includes(query),
+  //     ),
+  //   );
+  // }, [registeredGroupInterns, internSearch]);
+
+  // All group interns are visible in the Batch LOR picker.
+  // Registered and manually added interns are both selectable.
   const selectedInterns = useMemo(() => {
     const internMap = new Map(
       groupInterns.map((intern) => [getInternKey(intern), intern]),
@@ -146,18 +238,44 @@ export default function LORGenerator({ group, onClose, onSuccess }) {
 
     if (!query) return groupInterns;
 
-    return groupInterns.filter((intern) => {
-      return [intern.name, intern.email, intern.internId, intern.domain].some(
+    return groupInterns.filter((intern) =>
+      [intern.name, intern.email, intern.internId, intern.domain].some(
         (value) =>
           String(value || "")
             .toLowerCase()
             .includes(query),
-      );
-    });
+      ),
+    );
   }, [groupInterns, internSearch]);
 
+  // const loadGroupInterns = async () => {
+  //   if (!group?._id) {
+  //     setError("The selected group could not be identified.");
+  //     return;
+  //   }
+
+  //   setLoadingInterns(true);
+  //   setError("");
+
+  //   try {
+  //     const response = await api(`/groups/${group._id}/interns`);
+
+  //     const interns = Array.isArray(response)
+  //       ? response
+  //       : response?.interns || [];
+
+  //     setGroupInterns(interns);
+  //   } catch (err) {
+  //     setError(err.message || "Could not load group interns.");
+  //   } finally {
+  //     setLoadingInterns(false);
+  //   }
+  // };
+
   const loadGroupInterns = async () => {
-    if (!group?._id) {
+    const groupId = group?._id || group?.id;
+
+    if (!groupId) {
       setError("The selected group could not be identified.");
       return;
     }
@@ -166,13 +284,40 @@ export default function LORGenerator({ group, onClose, onSuccess }) {
     setError("");
 
     try {
-      const response = await api(`/groups/${group._id}/interns`);
+      const response = await api(`/groups/${groupId}/lor/candidates`);
 
       const interns = Array.isArray(response)
         ? response
-        : response?.interns || [];
+        : Array.isArray(response?.interns)
+          ? response.interns
+          : [];
 
       setGroupInterns(interns);
+
+      // Restore the saved selection for this particular group.
+      // const previouslySelected = interns
+      //   .filter((intern) => intern.selectedForLorList === true)
+      //   .slice(0, requiredCount)
+      //   .map(getInternKey)
+      //   .filter(Boolean);
+      const allPreviouslySelected = interns.filter(
+        (intern) => intern.selectedForLorList === true,
+      );
+
+      const previouslySelected = allPreviouslySelected
+        .slice(0, requiredCount)
+        .map(getInternKey)
+        .filter(Boolean);
+
+      setSelectedKeys(previouslySelected);
+
+      setSelectionSaved(
+        allPreviouslySelected.length === requiredCount &&
+          previouslySelected.length === requiredCount,
+      );
+
+      setSelectedKeys(previouslySelected);
+      setSelectionSaved(previouslySelected.length > 0);
     } catch (err) {
       setError(err.message || "Could not load group interns.");
     } finally {
@@ -180,12 +325,23 @@ export default function LORGenerator({ group, onClose, onSuccess }) {
     }
   };
 
+  // const chooseMethod = async (selectedMethod) => {
+  //   setMethod(selectedMethod);
+  //   setError("");
+  //   setStep(3);
+
+  //   if (selectedMethod === "select" && groupInterns.length === 0) {
+  //     await loadGroupInterns();
+  //   }
+  // };
+
   const chooseMethod = async (selectedMethod) => {
     setMethod(selectedMethod);
     setError("");
     setStep(3);
 
-    if (selectedMethod === "select" && groupInterns.length === 0) {
+    if (selectedMethod === "select") {
+      // Always reload the candidates when opening the picker.
       await loadGroupInterns();
     }
   };
@@ -195,6 +351,7 @@ export default function LORGenerator({ group, onClose, onSuccess }) {
 
     if (!key) return;
 
+    setSelectionSaved(false);
     setError("");
 
     setSelectedKeys((previous) => {
@@ -211,6 +368,206 @@ export default function LORGenerator({ group, onClose, onSuccess }) {
 
       return [...previous, key];
     });
+  };
+
+  // const saveIndividualLorSelection = async () => {
+  //   if (!group?._id) {
+  //     setError("The selected group could not be identified.");
+  //     return false;
+  //   }
+
+  //   if (selectedInterns.length !== requiredCount) {
+  //     setError(`Select exactly ${requiredCount} registered interns first.`);
+  //     return false;
+  //   }
+
+  //   const internIds = selectedInterns
+  //     .map((intern) => intern._id)
+  //     .filter(Boolean);
+
+  //   if (internIds.length !== requiredCount) {
+  //     setError(
+  //       "The selected interns are missing valid registered-user IDs. Refresh the list and try again.",
+  //     );
+  //     return false;
+  //   }
+
+  //   setSavingSelection(true);
+  //   setError("");
+
+  //   try {
+  //     const response = await api(`/groups/${group._id}/lor/selection`, {
+  //       method: "PUT",
+  //       body: {
+  //         internIds,
+  //       },
+  //     });
+
+  //     setSelectionSaved(true);
+
+  //     return response;
+  //   } catch (err) {
+  //     setError(
+  //       err.message ||
+  //         "Unable to save the selected interns for Individual LOR.",
+  //     );
+
+  //     return false;
+  //   } finally {
+  //     setSavingSelection(false);
+  //   }
+  // };
+
+  // const saveIndividualLorSelection = async () => {
+  //   const groupId = group?._id || group?.id;
+
+  //   if (!groupId) {
+  //     setError("The selected group could not be identified.");
+  //     return false;
+  //   }
+
+  //   if (selectedInterns.length !== requiredCount) {
+  //     setError(`Select exactly ${requiredCount} registered interns first.`);
+  //     return false;
+  //   }
+
+  //   const internIds = selectedInterns.map((intern) => intern._id);
+
+  //   if (
+  //     internIds.length !== requiredCount ||
+  //     internIds.some((id) => !/^[a-f\d]{24}$/i.test(String(id || "")))
+  //   ) {
+  //     setError(
+  //       "One or more selected interns are missing their registered-user ID. Refresh the group list and try again.",
+  //     );
+  //     return false;
+  //   }
+
+  //   setSavingSelection(true);
+  //   setError("");
+
+  //   try {
+  //     const response = await api(`/groups/${groupId}/lor/selection`, {
+  //       method: "PUT",
+  //       body: {
+  //         internIds,
+  //       },
+  //     });
+
+  //     if (Number(response?.selectedCount) !== requiredCount) {
+  //       throw new Error(
+  //         `The server saved ${response?.selectedCount || 0} of ${requiredCount} selected interns. Please retry.`,
+  //       );
+  //     }
+
+  //     setSelectionSaved(true);
+
+  //     setGroupInterns((previous) =>
+  //       previous.map((intern) => ({
+  //         ...intern,
+  //         selectedForLorList: internIds.includes(
+  //           String(intern._id || intern.id),
+  //         ),
+  //       })),
+  //     );
+
+  //     return true;
+  //   } catch (err) {
+  //     setSelectionSaved(false);
+  //     setError(err.message || "Unable to save the LOR selection.");
+
+  //     return false;
+  //   } finally {
+  //     setSavingSelection(false);
+  //   }
+  // };
+
+  const saveIndividualLorSelection = async () => {
+    const groupId = group?._id || group?.id;
+
+    if (!groupId) {
+      setError("The selected group could not be identified.");
+      return false;
+    }
+
+    // The total selection must still match the chosen Batch PDF template.
+    if (selectedInterns.length !== requiredCount) {
+      setError(
+        `Select exactly ${requiredCount} interns for the Batch LOR PDF.`,
+      );
+      return false;
+    }
+
+    // Exclude manually added interns from Individual LOR eligibility.
+    const registeredSelectedInterns = selectedInterns.filter(
+      (intern) =>
+        !intern.isManuallyAdded &&
+        intern.offerSentStatus !== "manual_admin_addition",
+    );
+
+    const internIds = registeredSelectedInterns
+      .map((intern) => intern._id)
+      .filter(Boolean);
+
+    if (
+      internIds.length !== registeredSelectedInterns.length ||
+      internIds.some((id) => !/^[a-f\d]{24}$/i.test(String(id || "")))
+    ) {
+      setError(
+        "A registered intern is missing a valid user ID. Refresh the group list and try again.",
+      );
+      return false;
+    }
+
+    setSavingSelection(true);
+    setError("");
+
+    try {
+      // This array may be empty when all selected interns are manually added.
+      // The backend now supports an empty array to clear the group's
+      // previous Individual LOR selection.
+      const response = await api(`/groups/${groupId}/lor/selection`, {
+        method: "PUT",
+        body: {
+          internIds,
+        },
+      });
+
+      if (Number(response?.selectedCount) !== internIds.length) {
+        throw new Error(
+          `The server saved ${response?.selectedCount || 0} of ${internIds.length} registered intern selections. Please retry.`,
+        );
+      }
+
+      setSelectionSaved(true);
+
+      const selectedRegisteredIds = new Set(internIds.map(String));
+
+      setGroupInterns((previous) =>
+        previous.map((intern) => {
+          const isManuallyAdded =
+            intern.isManuallyAdded === true ||
+            intern.offerSentStatus === "manual_admin_addition";
+
+          return {
+            ...intern,
+            selectedForLorList:
+              !isManuallyAdded &&
+              selectedRegisteredIds.has(String(intern._id || intern.id)),
+          };
+        }),
+      );
+
+      return true;
+    } catch (err) {
+      setSelectionSaved(false);
+
+      setError(err.message || "Unable to save the Individual LOR selection.");
+
+      return false;
+    } finally {
+      setSavingSelection(false);
+    }
   };
 
   const updateManualIntern = (index, field, value) => {
@@ -271,11 +628,43 @@ export default function LORGenerator({ group, onClose, onSuccess }) {
 
     setGenerating(true);
 
+    // try {
+    //   if (method === "select") {
+    //     const saved = await saveIndividualLorSelection();
+
+    //     if (!saved) return;
+    //   }
+
+    //   const blob = await api(`/groups/${group._id}/lor/generate`, {
+    //     method: "POST",
+    //     body: {
+    //       template,
+    //       groupName: groupName.trim(),
+    //       interns,
+    //     },
+    //   });
     try {
-      const blob = await api(`/groups/${group._id}/lor/generate`, {
+      if (method === "select") {
+        const saved = await saveIndividualLorSelection();
+
+        if (!saved) return;
+      }
+
+      const groupId = group?._id || group?.id;
+
+      // const blob = await api(`/groups/${groupId}/lor/generate`, {
+      //   method: "POST",
+      //   body: {
+      //     template,
+      //     groupName: groupName.trim(),
+      //     interns,
+      //   },
+      // });
+      const blob = await api(`/groups/${groupId}/lor/generate`, {
         method: "POST",
         body: {
           template,
+          method,
           groupName: groupName.trim(),
           interns,
         },
@@ -475,10 +864,12 @@ export default function LORGenerator({ group, onClose, onSuccess }) {
                     className={`${styles.sectionHeading} flex justify-between`}
                   >
                     <div>
-                      <h3>Select registered interns</h3>
+                      <h3>Select group interns</h3>
                       <p>
-                        Select exactly {requiredCount} interns. Their selection
-                        order will be used in the PDF.
+                        Select exactly {requiredCount} interns. Registered and
+                        manually added interns can both be included in the Batch
+                        LOR PDF. Only registered interns qualify for Individual
+                        LOR.
                       </p>
                     </div>
                     <div className={styles.selectionSummary}>
@@ -509,7 +900,8 @@ export default function LORGenerator({ group, onClose, onSuccess }) {
                       <Users size={25} />
                       <strong>No interns found</strong>
                       <span>
-                        This group does not currently have registered interns.
+                        This group does not currently have registered interns
+                        eligible for the Batch LOR List.
                       </span>
                     </div>
                   ) : (
@@ -551,10 +943,15 @@ export default function LORGenerator({ group, onClose, onSuccess }) {
                                   {intern.name || "Unnamed intern"}
                                 </strong>
 
-                                {intern.offerSentStatus ===
-                                  "manual_admin_addition" && (
+                                {/* {intern.selectedForLorList === true && (
+                                  <span className={styles.addedTag}>Saved</span>
+                                )} */}
+
+                                {intern.isManuallyAdded ? (
                                   <span className={styles.addedTag}>Added</span>
-                                )}
+                                ) : intern.selectedForLorList === true ? (
+                                  <span className={styles.addedTag}>Saved</span>
+                                ) : null}
                               </span>
 
                               <small>
@@ -734,25 +1131,8 @@ export default function LORGenerator({ group, onClose, onSuccess }) {
                 <ArrowLeft size={15} />
                 Back
               </button>
-              {step > 2 ? (
-                // <button
-                //   type="submit"
-                //   className={styles.generateButton}
-                //   disabled={
-                //     generating ||
-                //     loadingInterns ||
-                //     (method === "select" &&
-                //       selectedKeys.length !== requiredCount)
-                //   }
-                // >
-                //   {generating ? (
-                //     <LoaderCircle className={styles.spinner} size={17} />
-                //   ) : (
-                //     <Download size={17} />
-                //   )}
-
-                //   {generating ? "Generating PDF..." : "Generate & Download PDF"}
-                // </button>
+              {/* {step > 2 ? (
+                
                 <button
                   type="submit"
                   form="lor-generate-form"
@@ -772,6 +1152,116 @@ export default function LORGenerator({ group, onClose, onSuccess }) {
 
                   {generating ? "Generating PDF..." : "Generate & Download PDF"}
                 </button>
+              ) : (
+                ""
+              )} */}
+              {/* {step > 2 ? (
+                <div className={styles.footerActions}>
+                  {method === "select" && (
+                    <button
+                      type="button"
+                      className={styles.saveSelectionButton}
+                      onClick={saveIndividualLorSelection}
+                      disabled={
+                        savingSelection ||
+                        generating ||
+                        loadingInterns ||
+                        selectedKeys.length !== requiredCount ||
+                        selectionSaved
+                      }
+                    >
+                      {savingSelection ? (
+                        <LoaderCircle className={styles.spinner} size={16} />
+                      ) : (
+                        <CheckCircle2 size={16} />
+                      )}
+
+                      {selectionSaved
+                        ? "Selection saved"
+                        : savingSelection
+                          ? "Saving..."
+                          : "Save for Individual LOR"}
+                    </button>
+                  )}
+
+                  <button
+                    type="submit"
+                    form="lor-generate-form"
+                    className={styles.generateButton}
+                    disabled={
+                      generating ||
+                      savingSelection ||
+                      loadingInterns ||
+                      (method === "select" &&
+                        selectedKeys.length !== requiredCount)
+                    }
+                  >
+                    {generating ? (
+                      <LoaderCircle className={styles.spinner} size={17} />
+                    ) : (
+                      <Download size={17} />
+                    )}
+
+                    {generating
+                      ? "Generating PDF..."
+                      : "Generate & Download PDF"}
+                  </button>
+                </div>
+              ) : (
+                ""
+              )} */}
+              {step > 2 ? (
+                <div className={styles.footerActions}>
+                  {method === "select" && (
+                    <button
+                      type="button"
+                      className={styles.saveSelectionButton}
+                      onClick={saveIndividualLorSelection}
+                      disabled={
+                        savingSelection ||
+                        generating ||
+                        loadingInterns ||
+                        selectedKeys.length !== requiredCount ||
+                        selectionSaved
+                      }
+                    >
+                      {savingSelection ? (
+                        <LoaderCircle className={styles.spinner} size={16} />
+                      ) : (
+                        <CheckCircle2 size={16} />
+                      )}
+
+                      {selectionSaved
+                        ? "Selection saved"
+                        : savingSelection
+                          ? "Saving selection..."
+                          : "Save for Individual LOR"}
+                    </button>
+                  )}
+
+                  <button
+                    type="submit"
+                    form="lor-generate-form"
+                    className={styles.generateButton}
+                    disabled={
+                      generating ||
+                      savingSelection ||
+                      loadingInterns ||
+                      (method === "select" &&
+                        selectedKeys.length !== requiredCount)
+                    }
+                  >
+                    {generating ? (
+                      <LoaderCircle className={styles.spinner} size={17} />
+                    ) : (
+                      <Download size={17} />
+                    )}
+
+                    {generating
+                      ? "Generating PDF..."
+                      : "Generate & Download PDF"}
+                  </button>
+                </div>
               ) : (
                 ""
               )}

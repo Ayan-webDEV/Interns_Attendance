@@ -18,6 +18,8 @@ import AdminDashboard from "./pages/AdminDashboard/AdminDashboard";
 import Attendance from "./pages/Attendance/Attendance";
 import Manage from "./pages/Manage/Manage";
 import PublicPolicies from "./pages/PublicPolicies";
+import LORDownloadPage from "./pages/LORDownload/LORDownloadPage.jsx";
+import LORVerifyPage from "./pages/LORVerify/LORVerifyPage.jsx";
 import "./styles/global.css";
 import CompatibilityErrorPage from "./compatibility/CompatibilityErrorPage";
 
@@ -145,6 +147,18 @@ function App() {
       />
 
       <Route path="/policies" element={<PublicPolicies />} />
+
+      {/* Public individual LOR download — no login required */}
+<Route
+  path="/lor/download"
+  element={<LORDownloadPage />}
+/>
+
+{/* Public individual LOR verification */}
+<Route
+  path="/lor/verify"
+  element={<LORVerifyPage />}
+/>
 
       <Route element={privateShell}>
         <Route

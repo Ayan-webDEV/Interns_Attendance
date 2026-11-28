@@ -10,6 +10,15 @@ import {
   Clock3,
   ChevronRight,
   Tally1,
+  RefreshCw,
+  UserRoundCheck,
+  UserPlus,
+  UserCheck,
+  GraduationCap,
+  UserX,
+  FolderOpen,
+  FolderCheck,
+  Trash2,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -95,6 +104,7 @@ function SessionSummaryCard({
   stats,
   icon: Icon,
   tone,
+  percentageVariant,
 }) {
   return (
     <section className={`${styles.sessionCard} ${styles[tone]}`}>
@@ -105,15 +115,22 @@ function SessionSummaryCard({
           <div className="my-2 w-full flex justify-between items-center">
             <div className={styles.sessionPresent}>{stats.present}</div>
             <span
-              className={`ms-10  text-xs  rounded-2xl ${title === "Session 2" ? "bg-slate-100" : "bg-amber-100"} px-3 py-2`}
+              className={`${styles.percentageLabel} ${
+                percentageVariant === "green"
+                  ? styles.percentageGreen
+                  : styles.percentageBlue
+              }`}
             >
               ~{" "}
-              {stats.present === 0
+              {/* {stats.present === 0
                 ? 0
                 : Math.floor(
                     Math.round((stats.present / totalInterns) * 100),
                     2,
-                  )}
+                  )} */}
+              {totalInterns > 0
+                ? ((stats.present / totalInterns) * 100).toFixed(2)
+                : "0.00"}
               {/*  : (stats.present / totalInterns) * 100}} */}%{" "}
               <small>Present</small>
             </span>
@@ -177,12 +194,19 @@ export default function AdminDashboard() {
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     let active = true;
 
     const loadDashboard = async () => {
-      setLoading(true);
+      if (refreshKey === 0) {
+        setLoading(true);
+      } else {
+        setRefreshing(true);
+      }
+
       setLoadError("");
 
       const results = await Promise.allSettled([
@@ -211,6 +235,7 @@ export default function AdminDashboard() {
       }
 
       setLoading(false);
+      setRefreshing(false);
     };
 
     loadDashboard();
@@ -218,7 +243,7 @@ export default function AdminDashboard() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshKey]);
 
   const today = getTodayIST();
 
@@ -238,6 +263,32 @@ export default function AdminDashboard() {
     [data, records, today],
   );
 
+  /* ---------------------------------------------------------------------- */
+  /* ACTIVE REGISTERED INTERNS ONLY — ATTENDANCE                            */
+  /* ---------------------------------------------------------------------- */
+
+  const registeredSession1 = useMemo(
+    () =>
+      getSessionStats(
+        data?.attendanceBySessionRegistered?.session1,
+        [],
+        1,
+        today,
+      ),
+    [data, today],
+  );
+
+  const registeredSession2 = useMemo(
+    () =>
+      getSessionStats(
+        data?.attendanceBySessionRegistered?.session2,
+        [],
+        2,
+        today,
+      ),
+    [data, today],
+  );
+
   const combinedPresent = data?.attendanceBySession
     ? session1.present + session2.present
     : Number(data?.presentToday ?? session1.present + session2.present);
@@ -249,6 +300,101 @@ export default function AdminDashboard() {
   const pending = records.filter(
     (record) => record.status === "pending",
   ).length;
+
+  /* ---------------------------------------------------------------------- */
+  /* INTERN STATISTICS                                                      */
+  /* ---------------------------------------------------------------------- */
+
+  const internStats = [
+    {
+      label: "Total interns Ever",
+      value: data?.totalInterns ?? 0,
+      sub: "Registered + Completed + Added + Terminated",
+      icon: Users,
+      tone: "blue",
+    },
+    {
+      label: "Registered interns",
+      value: data?.registeredInterns ?? 0,
+      sub: "Excludes manually added accounts",
+      icon: UserRoundCheck,
+      tone: "mint",
+    },
+    {
+      label: "Active interns",
+      value: data?.activeRegisteredInterns ?? 0,
+      sub: "Active registered interns, excluding completed groups",
+      icon: UserCheck,
+      tone: "teal",
+    },
+    {
+      label: "Active interns + Added",
+      value: data?.activeInternsIncludingAdded ?? 0,
+      sub: "Active registered and manually added interns",
+      icon: Users,
+      tone: "indigo",
+    },
+    {
+      label: "Manually added",
+      value: data?.addedInterns ?? 0,
+      sub: "Accounts tagged as Added by an admin",
+      icon: UserPlus,
+      tone: "orange",
+    },
+    {
+      label: "Completed interns",
+      value: data?.completedInterns ?? 0,
+      sub: "Registered interns in completed groups",
+      icon: GraduationCap,
+      tone: "violet",
+    },
+    {
+      label: "Terminated interns",
+      value: data?.terminatedInterns ?? 0,
+      sub: "Accounts with terminated access",
+      icon: UserX,
+      tone: "rose",
+    },
+  ];
+
+  /* ---------------------------------------------------------------------- */
+  /* GROUP STATISTICS                                                       */
+  /* ---------------------------------------------------------------------- */
+
+  const groupStats = [
+    {
+      label: "All groups",
+      value: data?.groups ?? groups.length,
+      sub: "All currently existing groups",
+      icon: FolderOpen,
+      tone: "blue",
+    },
+    {
+      label: "Active groups",
+      value:
+        data?.activeGroups ??
+        groups.filter((group) => group.status === "active").length,
+      sub: "Internship currently in progress",
+      icon: Activity,
+      tone: "mint",
+    },
+    {
+      label: "Completed groups",
+      value:
+        data?.completedGroups ??
+        groups.filter((group) => group.status === "completed").length,
+      sub: "Groups with approved completion",
+      icon: FolderCheck,
+      tone: "violet",
+    },
+    {
+      label: "Deleted groups",
+      value: data?.deletedGroups ?? 0,
+      sub: "Permanently deleted groups in audit history",
+      icon: Trash2,
+      tone: "rose",
+    },
+  ];
 
   if (loading) {
     return <Loader label="Loading administration workspace…" full={false} />;
@@ -272,9 +418,26 @@ export default function AdminDashboard() {
           </p>
         </div>
 
-        <div className={styles.secure}>
-          <ShieldCheck size={16} />
-          Admin workspace
+        <div className={styles.headerActions}>
+          <button
+            type="button"
+            className={styles.refreshButton}
+            onClick={() => setRefreshKey((current) => current + 1)}
+            disabled={refreshing}
+            title="Refresh all dashboard statistics"
+          >
+            <RefreshCw
+              size={15}
+              className={refreshing ? styles.refreshingIcon : ""}
+            />
+
+            <span>{refreshing ? "Refreshing..." : "Refresh overview"}</span>
+          </button>
+
+          <div className={styles.secure}>
+            <ShieldCheck size={16} />
+            Admin workspace
+          </div>
         </div>
       </div>
 
@@ -289,7 +452,7 @@ export default function AdminDashboard() {
       {/* MAIN STAT CARDS                                                     */}
       {/* ================================================================== */}
 
-      <div className={styles.stats}>
+      {/* <div className={styles.stats}>
         <StatCard
           label="Total interns"
           value={data?.totalInterns ?? 0}
@@ -334,18 +497,202 @@ export default function AdminDashboard() {
           icon={Clock3}
           tone="amber"
         />
-      </div>
+      </div> */}
+
+      {/* ================================================================== */}
+      {/* INTERN STATISTICS                                                   */}
+      {/* ================================================================== */}
+
+      <section className={styles.metricSection}>
+        <div className={styles.metricHeading}>
+          <div>
+            <span className={styles.metricEyebrow}>INTERN DIRECTORY</span>
+
+            <h2>Intern overview</h2>
+
+            <p>
+              Understand registered, active, added, completed and terminated
+              intern accounts at a glance.
+            </p>
+          </div>
+        </div>
+
+        <div className={`${styles.stats} ${styles.internStats}`}>
+          {internStats.map((stat) => (
+            <StatCard
+              key={stat.label}
+              label={stat.label}
+              value={stat.value}
+              sub={stat.sub}
+              icon={stat.icon}
+              tone={stat.tone}
+            />
+          ))}
+        </div>
+      </section>
+
+      {/* ================================================================== */}
+      {/* INTERNSHIP GROUP STATISTICS                                         */}
+      {/* ================================================================== */}
+
+      <section className={styles.metricSection}>
+        <div className={styles.metricHeading}>
+          <div>
+            <span className={styles.metricEyebrow}>GROUP MANAGEMENT</span>
+
+            <h2>Internship groups</h2>
+
+            <p>
+              Monitor existing groups, active batches, completed groups and
+              permanent deletions.
+            </p>
+          </div>
+
+          <Link to="/admin/groups" className={styles.metricLink}>
+            Manage groups
+            <ArrowUpRight size={14} />
+          </Link>
+        </div>
+
+        <div className={`${styles.stats} ${styles.groupStats}`}>
+          {groupStats.map((stat) => (
+            <StatCard
+              key={stat.label}
+              label={stat.label}
+              value={stat.value}
+              sub={stat.sub}
+              icon={stat.icon}
+              tone={stat.tone}
+            />
+          ))}
+        </div>
+      </section>
+
+      {/* ================================================================== */}
+      {/* ATTENDANCE AND OPERATIONS                                           */}
+      {/* ================================================================== */}
+
+      <section className={styles.metricSection}>
+        <div className={styles.metricHeading}>
+          <div>
+            <span className={styles.metricEyebrow}>DAILY OPERATIONS</span>
+
+            <h2>Today's activity</h2>
+
+            <p>Quick overview of attendance and pending admin work.</p>
+          </div>
+        </div>
+
+        <div className={`${styles.stats} ${styles.operationStats}`}>
+          <StatCard
+            label="Present today"
+            value={combinedPresent}
+            double={true}
+            subIcon={<Tally1 size={14} />}
+            sub={
+              <>
+                S_01 : <span className="me-1.5" />
+                {session1.present}
+              </>
+            }
+            subOpt={
+              <>
+                S_02 : <span className="me-1.5" />
+                {session2.present}
+              </>
+            }
+            icon={CalendarCheck}
+            tone="amber"
+          />
+
+          <StatCard
+            label="Pending approvals"
+            value={pending}
+            sub="Attendance requests awaiting review"
+            icon={Clock3}
+            tone="indigo"
+          />
+        </div>
+      </section>
+
+      {/* ================================================================== */}
+      {/* REGISTERED ACTIVE INTERNS ONLY — SESSION ATTENDANCE                 */}
+      {/* ================================================================== */}
+
+      <section
+        className={`${styles.sessionSection} ${styles.sessionSectionRegistered}`}
+      >
+        <div className={styles.sessionHeading}>
+          <div>
+            <span className={styles.sessionEyebrow}>
+              REGISTERED INTERNS ONLY
+            </span>
+
+            <h2>Active registered attendance</h2>
+
+            <p>
+              Session-wise attendance for active registered interns. Manually
+              added interns and completed groups are excluded.
+            </p>
+          </div>
+
+          <span className={styles.todayBadge}>
+            Registered only
+            <ShieldCheck size={14} />
+          </span>
+        </div>
+
+        <div className={styles.sessionGrid}>
+          <SessionSummaryCard
+            title="Session 1"
+            subtitle="Active registered interns only"
+            stats={registeredSession1}
+            totalInterns={data?.activeRegisteredInterns ?? 0}
+            icon={Clock3}
+            tone="sessionOne"
+            percentageVariant="green"
+          />
+
+          <SessionSummaryCard
+            title="Session 2"
+            subtitle="Active registered interns only"
+            stats={registeredSession2}
+            totalInterns={data?.activeRegisteredInterns ?? 0}
+            icon={CalendarCheck}
+            tone="sessionTwo"
+            percentageVariant="green"
+          />
+        </div>
+
+        <div className={styles.sessionLegend}>
+          <span>
+            <i className={styles.totalDot} />T = Active registered interns
+          </span>
+
+          <span>
+            <i className={styles.missedDot} />M = Missed / Rejected
+          </span>
+
+          <span>
+            <i className={styles.pendingDot} />P = Pending approval
+          </span>
+        </div>
+      </section>
 
       {/* ================================================================== */}
       {/* NEW: SESSION-WISE ATTENDANCE                                        */}
       {/* ================================================================== */}
 
-      <section className={styles.sessionSection}>
+      <section
+        className={`${styles.sessionSection} ${styles.sessionSectionCombined}`}
+      >
         <div className={styles.sessionHeading}>
           <div>
-            <span className={styles.sessionEyebrow}>TODAY'S ATTENDANCE</span>
+            <span className={styles.sessionEyebrow}>
+              Added + Registered Interns
+            </span>
 
-            <h2>Session-wise attendance</h2>
+            <h2>Added & Registered attendance</h2>
 
             <p>
               Separate present, missed and pending counts for both attendance
@@ -365,9 +712,10 @@ export default function AdminDashboard() {
               title="Session 1"
               subtitle="Interns present"
               stats={session1}
-              totalInterns={data?.totalInterns ?? 0}
+              totalInterns={data?.activeInternsIncludingAdded ?? 0}
               icon={Clock3}
               tone="sessionOne"
+              percentageVariant="blue"
               // sessionSection={true}
             />
           </div>
@@ -377,15 +725,16 @@ export default function AdminDashboard() {
             subtitle="Interns present"
             stats={session2}
             icon={CalendarCheck}
-            totalInterns={data?.totalInterns ?? 0}
+            totalInterns={data?.activeInternsIncludingAdded ?? 0}
             tone="sessionTwo"
+            percentageVariant="blue"
             // sessionSection={true}
           />
         </div>
 
         <div className={styles.sessionLegend}>
           <span className="flex items-center">
-            <i className={styles.totalDot} />T = Total Intern
+            <i className={styles.totalDot} />T = Added + Registered Intern
           </span>
           <span>
             <i className={styles.missedDot} />M = Missed / Rejected

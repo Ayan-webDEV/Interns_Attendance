@@ -2028,3 +2028,193 @@
   font-weight: 800;
   white-space: nowrap;
 }
+
+/* ==========================================
+   GROUP CATEGORY FILTER BAR
+========================================== */
+
+.groupCategoryBar {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  margin: 4px 0 7px;
+  padding: 3px 0 9px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.groupCategoryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  flex: 0 0 auto;
+  min-height: 39px;
+  padding: 9px 13px;
+  border: 1px solid #e2e8f0;
+  border-radius: 11px;
+  background: #ffffff;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.groupCategoryButton:hover {
+  border-color: #94a3b8;
+  background: #f8fafc;
+  color: #334155;
+}
+
+.groupCategoryButtonActive {
+  border-color: #86efac;
+  background: #f0fdf4;
+  color: #166534;
+  box-shadow: 0 2px 8px rgba(22, 163, 74, 0.07);
+}
+
+.groupCategoryButtonActive:hover {
+  border-color: #4ade80;
+  background: #dcfce7;
+  color: #166534;
+}
+
+.groupCategoryCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 25px;
+  padding: 3px 6px;
+  border-radius: 20px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.groupCategoryButtonActive .groupCategoryCount {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+/* ==========================================
+   GROUP SEARCH ROW
+========================================== */
+
+.groupSearchRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+  /* margin-bottom: 19px; */
+}
+
+.groupSearchRow .search {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.groupSearchButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-height: 42px;
+  padding: 0 17px;
+  border: 1px solid #2563eb;
+  border-radius: 10px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.groupSearchButton:hover {
+  border-color: #1d4ed8;
+  background: #1d4ed8;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.16);
+}
+
+/* ==========================================
+   GROUP FILTER EMPTY STATE
+========================================== */
+
+.groupEmptyState {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  padding: 25px;
+  border: 1px dashed #dbe2ea;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.7;
+}
+
+@media (max-width: 600px) {
+  .groupCategoryBar {
+    gap: 7px;
+  }
+
+  .groupCategoryButton {
+    min-height: 36px;
+    padding: 8px 10px;
+    font-size: 10px;
+  }
+
+  .groupSearchRow {
+    gap: 8px;
+  }
+
+  .groupSearchRow .search {
+    flex-basis: 100%;
+  }
+
+  .groupSearchButton,
+  .groupSearchRow .ghost {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+/* ==========================================
+   GROUP SEARCH CLEAR BUTTON
+========================================== */
+
+.groupSearchClear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  margin-right: 5px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.groupSearchClear:hover {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.groupSearchClear:active {
+  transform: scale(0.92);
+}

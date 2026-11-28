@@ -84,3 +84,87 @@
   color: #858f86;
   margin-top: 9px;
 }
+
+/* =========================================================
+   INDIVIDUAL STAT CARD COLOR IDENTITIES
+========================================================= */
+
+/* Blue */
+.card.blue {
+  border-color: #dfe5ff;
+}
+.card.blue::after {
+  background: #e8edff;
+}
+
+/* Mint */
+.card.mint {
+  border-color: #e0edcf;
+}
+.card.mint::after {
+  background: #e9f5da;
+}
+
+/* Teal */
+.card.teal {
+  border-color: #d5efeb;
+}
+.card.teal::after {
+  background: #e0f6f1;
+}
+.icon.teal {
+  color: #218b7e;
+  background: #e0f6f1;
+}
+
+/* Orange */
+.card.orange {
+  border-color: #f4e0ce;
+}
+.card.orange::after {
+  background: #fff0e3;
+}
+.icon.orange {
+  color: #d87939;
+  background: #fff0e3;
+}
+
+/* Violet */
+.card.violet {
+  border-color: #e6dcfa;
+}
+.card.violet::after {
+  background: #f0eaff;
+}
+
+/* Rose */
+.card.rose {
+  border-color: #f5dce1;
+}
+.card.rose::after {
+  background: #ffebef;
+}
+.icon.rose {
+  color: #d44e6a;
+  background: #ffebef;
+}
+
+/* Amber */
+.card.amber {
+  border-color: #f3e4c9;
+}
+.card.amber::after {
+  background: #fff2df;
+}
+
+/* Indigo */
+.card.indigo {
+  border-color: #e1e1fa;
+}
+.card.indigo::after {
+  background: #eeedff;
+}
+.icon.indigo {
+  color: #6458c8;
+  background: #eeedff;
+}

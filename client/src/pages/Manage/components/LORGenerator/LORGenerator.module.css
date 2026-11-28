@@ -920,3 +920,97 @@
     font-size: 9px;
   }
 }
+
+.footerActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.saveSelectionButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 15px;
+  color: #315c49;
+  background: #edf8f1;
+  border: 1px solid #bfe6cd;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.saveSelectionButton:hover:not(:disabled) {
+  background: #dff3e6;
+  border-color: #9bd7b0;
+}
+
+.saveSelectionButton:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .footerActions {
+    width: 100%;
+  }
+
+  .footerActions > button {
+    flex: 1 1 100%;
+  }
+}
+
+/* Individual LOR selection save action */
+
+.footerActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.saveSelectionButton {
+  display: inline-flex;
+  min-height: 45px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 15px;
+  color: #285b42;
+  background: #edf8f1;
+  border: 1px solid #bfe6cd;
+  border-radius: 10px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.saveSelectionButton:hover:not(:disabled) {
+  background: #ddf2e5;
+  border-color: #9bd6b1;
+}
+
+.saveSelectionButton:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+@media (max-width: 620px) {
+  .footerActions {
+    width: 100%;
+  }
+
+  .footerActions > button {
+    flex: 1 1 100%;
+  }
+}

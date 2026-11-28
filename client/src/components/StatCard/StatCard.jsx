@@ -10,7 +10,8 @@ export default function StatCard({
   tone = "mint",
 }) {
   return (
-    <article className={styles.card}>
+    // <article className={styles.card}>
+    <article className={`${styles.card} ${styles[tone] || ""}`}>
       <div className={`${styles.icon} ${styles[tone]}`}>
         {Icon && <Icon size={19} />}
       </div>

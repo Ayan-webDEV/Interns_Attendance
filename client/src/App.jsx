@@ -236,7 +236,13 @@
 // }
 
 import { useCallback, useEffect, useState } from "react";
-import { Routes, Route, useLocation, useNavigate } from "react-router-dom";
+import {
+  Routes,
+  Route,
+  Link,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import { LogOut, ShieldCheck, Laptop, Monitor } from "lucide-react";
 
 import LoginScreen from "./components/auth/LoginScreen.jsx";
@@ -246,6 +252,7 @@ import InternApp from "./pages/intern/InternApp.jsx";
 import { api } from "./lib/api.js";
 import { getStored, saveStored } from "./lib/session.js";
 import { LegalRoutePage } from "./components/legal/LegalPages.jsx";
+import LORVerifyPage from "./pages/LORVerify/LORVerifyPage.jsx";
 
 const DESKTOP_QUERY = "(min-width: 1300px)";
 
@@ -509,6 +516,11 @@ export default function App() {
 
     navigate("/login", { replace: true });
   }, [location.state, navigate, session]);
+
+  // Public LOR verification: accessible without authentication.
+  if (location.pathname === "/verify-lor") {
+    return <LORVerifyPage />;
+  }
 
   // Always render the login page on every screen size.
   // The role/device gate is applied only after a session exists.

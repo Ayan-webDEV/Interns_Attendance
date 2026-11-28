@@ -23,6 +23,7 @@ import { Field } from "../../../components/ui/Primitives.jsx";
 import FullscreenModal from "../components/FullscreenModal.jsx";
 import GroupSummaryBar from "../components/GroupSummaryBar.jsx";
 import AdminPageHeader from "../components/AdminPageHeader.jsx";
+import LORManagement from "./LORManagement.jsx";
 import { api } from "../../../lib/api.js";
 import styles from "./GroupsPage.module.css";
 
@@ -675,6 +676,13 @@ export default function GroupsPage(props) {
           {!groupMembers.length ? (
             <div className="empty">No interns have joined this group yet.</div>
           ) : null}
+
+          <LORManagement
+            group={groups.find((group) => group._id === selectedDetail)}
+            groupMembers={groupMembers}
+            session={session}
+            notify={notify}
+          />
         </section>
       ) : null}
 
