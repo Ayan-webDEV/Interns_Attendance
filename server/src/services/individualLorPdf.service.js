@@ -1702,7 +1702,7 @@ const drawVectorLorPage = async ({ record, issueDate }) => {
   // These two are the only raster assets used in the new template.
   const [qrBytes, signatureBytes] = await Promise.all([
     readRequiredAsset("udyam-qr.png", "Udyam QR code"),
-    readRequiredAsset("ceo-signature.jpg", "CEO signature"),
+    readRequiredAsset("ceo-signature.jpeg", "CEO signature"),
   ]);
 
   let qrImage;
