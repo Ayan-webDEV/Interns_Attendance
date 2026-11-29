@@ -1384,10 +1384,20 @@ const drawOfficialSeal = (page, fonts) => {
     borderWidth: 0.7,
   });
 
+  // drawTextFit(page, "VELOOP REWARDS", {
+  //   x: centerX - 30,
+  //   top: 652,
+  //   width: 60,
+  //   font: bold,
+  //   size: 7.1,
+  //   minSize: 6.2,
+  //   color: COLORS.navy,
+  //   align: "center",
+  // });
   drawTextFit(page, "VELOOP REWARDS", {
-    x: centerX - 30,
+    x: centerX - 37,
     top: 652,
-    width: 60,
+    width: 74,
     font: bold,
     size: 7.1,
     minSize: 6.2,
