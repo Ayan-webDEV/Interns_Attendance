@@ -1,667 +1,67 @@
-// import fs from "node:fs/promises";
-// import path from "node:path";
-// import { fileURLToPath } from "node:url";
-
-// import { PDFDocument, rgb } from "pdf-lib";
-// import fontkit from "@pdf-lib/fontkit";
-
-// import {
-//   getIndividualLorTemplateByName,
-// } from "../config/individualLORTemplates.js";
-
-// const currentFile = fileURLToPath(import.meta.url);
-// const currentDirectory = path.dirname(currentFile);
-
-// const serverDirectory = path.resolve(currentDirectory, "../../");
-// const fontDirectory = path.join(serverDirectory, "fonts");
-
-// const COLORS = {
-//   heading: rgb(20 / 255, 31 / 255, 57 / 255),
-//   body: rgb(32 / 255, 43 / 255, 60 / 255),
-//   white: rgb(1, 1, 1),
-// };
-
-// const PAGE_WIDTH = 595.32;
-// const PAGE_HEIGHT = 841.92;
-
-// /* -------------------------------------------------------------------------- */
-// /* FONT LOADING                                                               */
-// /* -------------------------------------------------------------------------- */
-
-// const loadFont = async (filename) => {
-//   return fs.readFile(path.join(fontDirectory, filename));
-// };
-
-// const embedFonts = async (pdfDoc) => {
-//   pdfDoc.registerFontkit(fontkit);
-
-//   const regularBytes = await loadFont("Poppins-Regular-Subset.ttf");
-//   const boldBytes = await loadFont("Poppins-Bold-Subset.ttf");
-
-//   const regular = await pdfDoc.embedFont(regularBytes, {
-//     subset: true,
-//   });
-
-//   const bold = await pdfDoc.embedFont(boldBytes, {
-//     subset: true,
-//   });
-
-//   return {
-//     regular,
-//     bold,
-//   };
-// };
-
-// /* -------------------------------------------------------------------------- */
-// /* DATE FORMATTING                                                            */
-// /* -------------------------------------------------------------------------- */
-
-// const formatIssueDate = (date) => {
-//   return new Intl.DateTimeFormat("en-GB", {
-//     timeZone: "Asia/Kolkata",
-//     day: "2-digit",
-//     month: "long",
-//     year: "numeric",
-//   }).format(date);
-// };
-
-// /* -------------------------------------------------------------------------- */
-// /* TEXT HELPERS                                                               */
-// /* -------------------------------------------------------------------------- */
-
-// const wrapText = (text, font, fontSize, maxWidth) => {
-//   const words = String(text ?? "")
-//     .trim()
-//     .split(/\s+/)
-//     .filter(Boolean);
-
-//   const lines = [];
-//   let currentLine = "";
-
-//   for (const word of words) {
-//     const candidate = currentLine
-//       ? `${currentLine} ${word}`
-//       : word;
-
-//     if (
-//       currentLine &&
-//       font.widthOfTextAtSize(candidate, fontSize) > maxWidth
-//     ) {
-//       lines.push(currentLine);
-//       currentLine = word;
-//     } else {
-//       currentLine = candidate;
-//     }
-//   }
-
-//   if (currentLine) {
-//     lines.push(currentLine);
-//   }
-
-//   return lines;
-// };
-
-// const fitFontSize = (
-//   text,
-//   font,
-//   initialSize,
-//   maxWidth,
-//   minimumSize = 6,
-// ) => {
-//   let size = initialSize;
-
-//   while (
-//     size > minimumSize &&
-//     font.widthOfTextAtSize(String(text), size) > maxWidth
-//   ) {
-//     size -= 0.25;
-//   }
-
-//   return size;
-// };
-
-// /**
-//  * Draw using top-based coordinates.
-//  */
-// const drawTextAtTop = (
-//   page,
-//   text,
-//   {
-//     x,
-//     top,
-//     width,
-//     font,
-//     size,
-//     color = COLORS.body,
-//     align = "left",
-//   },
-// ) => {
-//   const fittedSize = fitFontSize(
-//     text,
-//     font,
-//     size,
-//     width,
-//   );
-
-//   const textWidth = font.widthOfTextAtSize(
-//     String(text),
-//     fittedSize,
-//   );
-
-//   let drawX = x;
-
-//   if (align === "center") {
-//     drawX = x + (width - textWidth) / 2;
-//   } else if (align === "right") {
-//     drawX = x + width - textWidth;
-//   }
-
-//   page.drawText(String(text), {
-//     x: drawX,
-//     y: PAGE_HEIGHT - top - fittedSize,
-//     size: fittedSize,
-//     font,
-//     color,
-//   });
-// };
-
-// const drawWrappedText = (
-//   page,
-//   text,
-//   {
-//     x,
-//     top,
-//     width,
-//     font,
-//     size,
-//     lineHeight,
-//     maxLines,
-//     color = COLORS.body,
-//   },
-// ) => {
-//   const lines = wrapText(text, font, size, width);
-
-//   if (lines.length > maxLines) {
-//     throw new Error(
-//       `LOR paragraph exceeds its available space. ` +
-//         `Expected at most ${maxLines} lines, received ${lines.length}.`,
-//     );
-//   }
-
-//   lines.forEach((line, index) => {
-//     drawTextAtTop(page, line, {
-//       x,
-//       top: top + index * lineHeight,
-//       width,
-//       font,
-//       size,
-//       color,
-//     });
-//   });
-// };
-
-// /* -------------------------------------------------------------------------- */
-// /* WHITE COVER AREAS                                                          */
-// /* -------------------------------------------------------------------------- */
-
-// const coverArea = (
-//   page,
-//   {
-//     x,
-//     top,
-//     width,
-//     height,
-//   },
-// ) => {
-//   page.drawRectangle({
-//     x,
-//     y: PAGE_HEIGHT - top - height,
-//     width,
-//     height,
-//     color: COLORS.white,
-//     borderWidth: 0,
-//   });
-// };
-
-// /* -------------------------------------------------------------------------- */
-// /* INTERN DETAILS                                                             */
-// /* -------------------------------------------------------------------------- */
-
-// const formatDate = (value) => {
-//   if (!value) return "Not specified";
-
-//   const date = new Date(value);
-
-//   if (Number.isNaN(date.getTime())) {
-//     return "Not specified";
-//   }
-
-//   return new Intl.DateTimeFormat("en-GB", {
-//     timeZone: "Asia/Kolkata",
-//     day: "2-digit",
-//     month: "short",
-//     year: "numeric",
-//   }).format(date);
-// };
-
-// const getInternshipPeriod = (details) => {
-//   const start = formatDate(details.internshipStartDate);
-//   const end = formatDate(details.internshipEndDate);
-
-//   if (start === "Not specified" && end === "Not specified") {
-//     return "Not specified";
-//   }
-
-//   return `${start} - ${end}`;
-// };
-
-// const getDuration = (details) => {
-//   return details.internshipDuration || "Not specified";
-// };
-
-// const getReferenceNumber = (record) => {
-//   return `VLR-LOR-${record.referenceYear}-${record.referenceSuffix}`;
-// };
-
-// /* -------------------------------------------------------------------------- */
-// /* DOMAIN-SPECIFIC RECOMMENDATION CONTENT                                     */
-// /* -------------------------------------------------------------------------- */
-
-// const getRecommendationContent = (domain = "General") => {
-//   const normalizedDomain = String(domain).toLowerCase();
-
-//   if (/frontend|front-end|react|web development/.test(normalizedDomain)) {
-//     return {
-//       opening:
-//         "During the internship, the intern demonstrated commitment to learning and professional development, with a thoughtful approach to assigned frontend development responsibilities.",
-
-//       contribution:
-//         "The intern showed an understanding of user interface development, responsive design principles, and the importance of maintainable implementation. Their approach to assigned work reflected attention to detail, willingness to learn, and responsibility.",
-
-//       closing:
-//         "We recommend the intern for suitable future learning and professional opportunities in frontend and web development.",
-//     };
-//   }
-
-//   if (/backend|node|express|api development/.test(normalizedDomain)) {
-//     return {
-//       opening:
-//         "During the internship, the intern demonstrated commitment to learning and professional development, with a responsible approach to assigned backend development responsibilities.",
-
-//       contribution:
-//         "The intern showed an understanding of backend development concepts, application logic, and structured problem-solving. Their approach to assigned work reflected logical thinking, attention to detail, and a willingness to improve.",
-
-//       closing:
-//         "We recommend the intern for suitable future learning and professional opportunities in backend and software development.",
-//     };
-//   }
-
-//   if (/full.?stack|mern/.test(normalizedDomain)) {
-//     return {
-//       opening:
-//         "During the internship, the intern demonstrated commitment to learning and professional development, approaching assigned full-stack development responsibilities with sincerity.",
-
-//       contribution:
-//         "The intern showed an understanding of frontend and backend development concepts and the relationship between application interfaces and server-side functionality. Their approach reflected adaptability, problem-solving, and responsibility.",
-
-//       closing:
-//         "We recommend the intern for suitable future learning and professional opportunities in full-stack and software development.",
-//     };
-//   }
-
-//   if (/data analys|data science|analytics/.test(normalizedDomain)) {
-//     return {
-//       opening:
-//         "During the internship, the intern demonstrated commitment to learning and professional development, with a thoughtful approach to assigned data-related responsibilities.",
-
-//       contribution:
-//         "The intern showed an understanding of data handling, analytical thinking, and structured interpretation of information. Their approach to assigned work reflected care, logical reasoning, and a willingness to learn.",
-
-//       closing:
-//         "We recommend the intern for suitable future learning and professional opportunities in data analysis and analytics.",
-//     };
-//   }
-
-//   if (/ui.?ux|user experience|user interface/.test(normalizedDomain)) {
-//     return {
-//       opening:
-//         "During the internship, the intern demonstrated commitment to learning and professional development, with a thoughtful approach to assigned design responsibilities.",
-
-//       contribution:
-//         "The intern showed an understanding of interface design principles, usability, and visual consistency. Their approach reflected attention to detail, consideration for users, and a willingness to refine their work.",
-
-//       closing:
-//         "We recommend the intern for suitable future learning and professional opportunities in UI/UX and product design.",
-//     };
-//   }
-
-//   if (/graphic design|visual design/.test(normalizedDomain)) {
-//     return {
-//       opening:
-//         "During the internship, the intern demonstrated commitment to learning and professional development, approaching assigned visual design responsibilities with sincerity.",
-
-//       contribution:
-//         "The intern showed an understanding of visual communication, design consistency, and creative presentation. Their approach reflected attention to detail, receptiveness to feedback, and a willingness to improve.",
-
-//       closing:
-//         "We recommend the intern for suitable future learning and professional opportunities in graphic and visual design.",
-//     };
-//   }
-
-//   if (/content writ|copywrit|content creat/.test(normalizedDomain)) {
-//     return {
-//       opening:
-//         "During the internship, the intern demonstrated commitment to learning and professional development, with a responsible approach to assigned content-related responsibilities.",
-
-//       contribution:
-//         "The intern showed an understanding of written communication, content structure, and audience-oriented presentation. Their approach reflected clarity, attention to detail, and a willingness to incorporate feedback.",
-
-//       closing:
-//         "We recommend the intern for suitable future learning and professional opportunities in content writing and communication.",
-//     };
-//   }
-
-//   if (/digital market|marketing|seo/.test(normalizedDomain)) {
-//     return {
-//       opening:
-//         "During the internship, the intern demonstrated commitment to learning and professional development, with a thoughtful approach to assigned marketing responsibilities.",
-
-//       contribution:
-//         "The intern showed an understanding of digital communication, audience engagement, and structured marketing activities. Their approach reflected initiative, attention to detail, and a willingness to learn.",
-
-//       closing:
-//         "We recommend the intern for suitable future learning and professional opportunities in digital marketing and related fields.",
-//     };
-//   }
-
-//   if (/software test|quality assur|qa/.test(normalizedDomain)) {
-//     return {
-//       opening:
-//         "During the internship, the intern demonstrated commitment to learning and professional development, with a careful approach to assigned software quality responsibilities.",
-
-//       contribution:
-//         "The intern showed an understanding of structured testing, issue identification, and the importance of reliable software behaviour. Their approach reflected patience, attention to detail, and responsibility.",
-
-//       closing:
-//         "We recommend the intern for suitable future learning and professional opportunities in software testing and quality assurance.",
-//     };
-//   }
-
-//   return {
-//     opening:
-//       "During the internship, the intern demonstrated commitment to learning and professional development, approaching assigned responsibilities with sincerity and a willingness to improve.",
-
-//     contribution:
-//       `The intern developed familiarity with responsibilities in ${domain}, demonstrating a thoughtful approach to assigned tasks, attention to detail, and accountability. Their conduct reflected an interest in learning and professional growth.`,
-
-//     closing:
-//       `We recommend the intern for suitable future learning and professional opportunities in ${domain}.`,
-//   };
-// };
-
-// /* -------------------------------------------------------------------------- */
-// /* INDIVIDUAL PDF GENERATION                                                  */
-// /* -------------------------------------------------------------------------- */
-
-// /**
-//  * Generate an individual LOR PDF.
-//  *
-//  * Expected record fields:
-//  * - referenceYear
-//  * - referenceSuffix
-//  * - templateName
-//  * - internDetails
-//  *
-//  * Returns:
-//  * - pdfBytes
-//  * - fileName
-//  * - referenceNumber
-//  * - issueDate
-//  * - templateName
-//  * - internDetails
-//  */
-// export const generateIndividualLorPdf = async ({
-//   record,
-//   issueDate = new Date(),
-// }) => {
-//   if (!record) {
-//     throw new Error("An LOR record is required to generate the PDF.");
-//   }
-
-//   const details = record.internDetails;
-
-//   if (!details?.name || !details?.internId || !details?.domain) {
-//     throw new Error(
-//       "The LOR record is missing required intern details.",
-//     );
-//   }
-
-//   const template = getIndividualLorTemplateByName(
-//     record.templateName,
-//   );
-
-//   if (!template) {
-//     throw new Error(
-//       `Unknown individual LOR template: ${record.templateName}`,
-//     );
-//   }
-
-//   const sourceBytes = await fs.readFile(template.path);
-//   const pdfDoc = await PDFDocument.load(sourceBytes);
-
-//   const page = pdfDoc.getPage(0);
-
-//   if (
-//     Math.abs(page.getWidth() - PAGE_WIDTH) > 2 ||
-//     Math.abs(page.getHeight() - PAGE_HEIGHT) > 2
-//   ) {
-//     throw new Error(
-//       "The selected LOR template is not an A4 portrait PDF.",
-//     );
-//   }
-
-//   const { regular, bold } = await embedFonts(pdfDoc);
-
-//   const referenceNumber = getReferenceNumber(record);
-//   const displayDate = formatIssueDate(issueDate);
-//   const recommendation = getRecommendationContent(details.domain);
-
-//   /* ---------------------------------------------------------------------- */
-//   /* REFERENCE NUMBER                                                       */
-//   /* ---------------------------------------------------------------------- */
-
-//   coverArea(page, {
-//     x: 36,
-//     top: 133,
-//     width: 190,
-//     height: 22,
-//   });
-
-//   drawTextAtTop(page, referenceNumber, {
-//     x: 48,
-//     top: 138,
-//     width: 165,
-//     font: bold,
-//     size: 10,
-//     color: COLORS.heading,
-//   });
-
-//   /* ---------------------------------------------------------------------- */
-//   /* ISSUE DATE                                                             */
-//   /* ---------------------------------------------------------------------- */
-
-//   coverArea(page, {
-//     x: 366,
-//     top: 133,
-//     width: 190,
-//     height: 22,
-//   });
-
-//   drawTextAtTop(page, displayDate, {
-//     x: 404,
-//     top: 138,
-//     width: 135,
-//     font: regular,
-//     size: 9,
-//     color: COLORS.body,
-//   });
-
-//   /* ---------------------------------------------------------------------- */
-//   /* FIRST PARAGRAPH: BELOW TO WHOM IT MAY CONCERN                          */
-//   /* ---------------------------------------------------------------------- */
-
-//   coverArea(page, {
-//     x: 34,
-//     top: 178,
-//     width: 527,
-//     height: 52,
-//   });
-
-//   drawWrappedText(page, recommendation.opening, {
-//     x: 37,
-//     top: 181,
-//     width: 520,
-//     font: regular,
-//     size: 9,
-//     lineHeight: 13,
-//     maxLines: 4,
-//   });
-
-//   /* ---------------------------------------------------------------------- */
-//   /* INTERN INFORMATION PANEL                                               */
-//   /* ---------------------------------------------------------------------- */
-
-//   const infoFields = [
-//     {
-//       value: details.internId,
-//       x: 43,
-//       width: 118,
-//     },
-//     {
-//       value: details.domain,
-//       x: 183,
-//       width: 118,
-//     },
-//     {
-//       value: getInternshipPeriod(details),
-//       x: 319,
-//       width: 118,
-//     },
-//     {
-//       value: getDuration(details),
-//       x: 460,
-//       width: 92,
-//     },
-//   ];
-
-//   for (const field of infoFields) {
-//     coverArea(page, {
-//       x: field.x,
-//       top: 286,
-//       width: field.width,
-//       height: 31,
-//     });
-
-//     drawTextAtTop(page, field.value, {
-//       x: field.x + 3,
-//       top: 296,
-//       width: field.width - 6,
-//       font: bold,
-//       size: 9,
-//       color: COLORS.heading,
-//       align: "center",
-//     });
-//   }
-
-//   /* ---------------------------------------------------------------------- */
-//   /* SECOND PARAGRAPH: BELOW INTERN INFORMATION PANEL                      */
-//   /* ---------------------------------------------------------------------- */
-
-//   coverArea(page, {
-//     x: 34,
-//     top: 378,
-//     width: 527,
-//     height: 47,
-//   });
-
-//   drawWrappedText(page, recommendation.contribution, {
-//     x: 37,
-//     top: 381,
-//     width: 520,
-//     font: regular,
-//     size: 8.7,
-//     lineHeight: 12,
-//     maxLines: 4,
-//   });
-
-//   /* ---------------------------------------------------------------------- */
-//   /* THIRD PARAGRAPH: BELOW KEY STRENGTHS & CONTRIBUTIONS                   */
-//   /* ---------------------------------------------------------------------- */
-
-//   coverArea(page, {
-//     x: 34,
-//     top: 604,
-//     width: 527,
-//     height: 34,
-//   });
-
-//   drawWrappedText(page, recommendation.closing, {
-//     x: 37,
-//     top: 609,
-//     width: 520,
-//     font: regular,
-//     size: 9,
-//     lineHeight: 12,
-//     maxLines: 2,
-//   });
-
-//   const pdfBytes = await pdfDoc.save({
-//     useObjectStreams: true,
-//   });
-
-//   const fileName = `${referenceNumber}.pdf`;
-
-//   return {
-//     pdfBytes: Buffer.from(pdfBytes),
-//     fileName,
-//     referenceNumber,
-//     issueDate,
-//     templateName: template.fileName,
-//     internDetails: details,
-//   };
-// };
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { PDFDocument, rgb } from "pdf-lib";
+import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
+
 import fontkit from "@pdf-lib/fontkit";
 
-import { getIndividualLorTemplateByName } from "../config/individualLORTemplates.js";
+/* ==========================================================================
+   PATHS AND PAGE CONFIGURATION
+========================================================================== */
 
 const currentFile = fileURLToPath(import.meta.url);
 const currentDirectory = path.dirname(currentFile);
+
+// individualLorPdf.service.js is in backend/src/services/
 const serverDirectory = path.resolve(currentDirectory, "../../");
+
 const fontDirectory = path.join(serverDirectory, "fonts");
+const assetDirectory = path.join(serverDirectory, "assets", "lor");
+
+const PAGE_WIDTH = 595.32;
+const PAGE_HEIGHT = 841.92;
+
+/* ==========================================================================
+   VELoop BRAND COLORS
+========================================================================== */
 
 const COLORS = {
-  heading: rgb(20 / 255, 31 / 255, 57 / 255),
-  body: rgb(32 / 255, 43 / 255, 60 / 255),
+  navy: rgb(12 / 255, 30 / 255, 62 / 255),
+  navyDark: rgb(7 / 255, 19 / 255, 43 / 255),
+  navyLight: rgb(27 / 255, 48 / 255, 84 / 255),
+
+  gold: rgb(213 / 255, 160 / 255, 48 / 255),
+  goldLight: rgb(247 / 255, 216 / 255, 146 / 255),
+  goldPale: rgb(255 / 255, 239 / 255, 197 / 255),
+  goldPill: rgb(251 / 255, 229 / 255, 180 / 255),
+
+  heading: rgb(15 / 255, 31 / 255, 62 / 255),
+  body: rgb(33 / 255, 43 / 255, 61 / 255),
+  muted: rgb(102 / 255, 112 / 255, 130 / 255),
+
+  border: rgb(183 / 255, 190 / 255, 203 / 255),
+  borderLight: rgb(224 / 255, 229 / 255, 237 / 255),
+
+  white: rgb(1, 1, 1),
+  paleBlue: rgb(237 / 255, 242 / 255, 250 / 255),
+  paleBlue2: rgb(226 / 255, 234 / 255, 246 / 255),
 };
 
-/* -------------------------------------------------------------------------- */
-/* FONT LOADING                                                               */
-/* -------------------------------------------------------------------------- */
+/* ==========================================================================
+   FONT LOADING
+========================================================================== */
 
-/**
- * The former Poppins subset fonts omitted common characters from the bold
- * subset, including hyphen, slash and comma.
- *
- * This caused replacement boxes in reference numbers, dates and names.
- *
- * The bundled fallback fonts provide extensive Unicode coverage and are
- * already present in server/fonts/.
- */
+const readRequiredAsset = async (filename, description) => {
+  const fullPath = path.join(assetDirectory, filename);
+
+  try {
+    return await fs.readFile(fullPath);
+  } catch {
+    throw new Error(`${description} is missing. Expected file: ${fullPath}`);
+  }
+};
+
 const embedFonts = async (pdfDoc) => {
   pdfDoc.registerFontkit(fontkit);
 
@@ -671,23 +71,23 @@ const embedFonts = async (pdfDoc) => {
   ]);
 
   const [regular, bold] = await Promise.all([
-    pdfDoc.embedFont(regularBytes, {
-      subset: true,
-    }),
-    pdfDoc.embedFont(boldBytes, {
-      subset: true,
-    }),
+    pdfDoc.embedFont(regularBytes, { subset: true }),
+    pdfDoc.embedFont(boldBytes, { subset: true }),
   ]);
+
+  // A built-in serif font for the main certificate heading.
+  const titleFont = await pdfDoc.embedFont(StandardFonts.TimesRomanBold);
 
   return {
     regular,
     bold,
+    titleFont,
   };
 };
 
-/* -------------------------------------------------------------------------- */
-/* TEXT NORMALIZATION AND DATE FORMATTING                                     */
-/* -------------------------------------------------------------------------- */
+/* ==========================================================================
+   TEXT NORMALIZATION AND DATE FORMATTING
+========================================================================== */
 
 const normalizePdfText = (value) =>
   String(value ?? "")
@@ -699,7 +99,9 @@ const normalizePdfText = (value) =>
     .replace(/\s+/g, " ")
     .trim();
 
-const getDateParts = (value, monthStyle = "short") => {
+const getDateParts = (value) => {
+  if (!value) return null;
+
   const date = value instanceof Date ? value : new Date(value);
 
   if (Number.isNaN(date.getTime())) {
@@ -708,8 +110,8 @@ const getDateParts = (value, monthStyle = "short") => {
 
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Kolkata",
-    day: monthStyle === "long" ? "numeric" : "2-digit",
-    month: monthStyle,
+    day: "numeric",
+    month: "long",
     year: "numeric",
   }).formatToParts(date);
 
@@ -722,79 +124,235 @@ const getDateParts = (value, monthStyle = "short") => {
   };
 };
 
-/**
- * Issue date:
- * 2 November 2026
- */
 const formatIssueDate = (value) => {
-  const parts = getDateParts(value, "long");
+  const parts = getDateParts(value);
 
   return parts
     ? `${parts.day} ${parts.month} ${parts.year}`
     : "Date unavailable";
 };
 
-/**
- * Internship date:
- * 19 October 2026
- */
 const formatDate = (value) => {
-  if (!value) {
-    return "Not specified";
-  }
-
-  const parts = getDateParts(value, "long");
+  const parts = getDateParts(value);
 
   return parts ? `${parts.day} ${parts.month} ${parts.year}` : "Not specified";
 };
 
-/* -------------------------------------------------------------------------- */
-/* TEXT LAYOUT HELPERS                                                        */
-/* -------------------------------------------------------------------------- */
+const getInternshipPeriod = (details) => {
+  const start = formatDate(details.internshipStartDate);
+  const end = formatDate(details.internshipEndDate);
 
-const wrapText = (text, font, fontSize, maxWidth) => {
-  const words = normalizePdfText(text).split(" ").filter(Boolean);
+  if (start === "Not specified" && end === "Not specified") {
+    return "Not specified";
+  }
 
-  const lines = [];
-  let currentLine = "";
+  return `${start} - ${end}`;
+};
 
-  for (const word of words) {
-    const candidate = currentLine ? `${currentLine} ${word}` : word;
+const getDuration = (details) => {
+  const value = details.internshipDuration ?? details.duration ?? "";
 
-    if (currentLine && font.widthOfTextAtSize(candidate, fontSize) > maxWidth) {
-      lines.push(currentLine);
-      currentLine = word;
-    } else {
-      currentLine = candidate;
+  if (value && typeof value === "object") {
+    const amount = value.amount ?? value.value;
+    const unit = value.unit ?? value.type;
+
+    if (amount && unit) {
+      return `${amount} ${unit}`;
+    }
+
+    const days = value.days ?? value.durationDays;
+
+    if (days) {
+      return `${days} days`;
     }
   }
 
-  if (currentLine) {
-    lines.push(currentLine);
-  }
-
-  return lines;
+  return normalizePdfText(value || "Not specified");
 };
 
-const fitFontSize = (text, font, initialSize, maxWidth, minimumSize = 6) => {
-  let size = initialSize;
+/* ==========================================================================
+   REFERENCE NUMBERS
+========================================================================== */
 
-  const safeText = normalizePdfText(text);
+const getReferenceNumber = (record) => {
+  const existing = normalizePdfText(record.referenceNumber);
 
-  while (
-    size > minimumSize &&
-    font.widthOfTextAtSize(safeText, size) > maxWidth
-  ) {
-    size = Math.max(minimumSize, size - 0.25);
+  if (/^VLR-LOR-\d{4}-\d+$/i.test(existing)) {
+    return existing.toUpperCase();
   }
 
-  return size;
+  const year = normalizePdfText(record.referenceYear);
+  const suffix = normalizePdfText(record.referenceSuffix);
+
+  if (!year || !suffix) {
+    throw new Error("The LOR record is missing its reference number.");
+  }
+
+  return `VLR-LOR-${year}-${suffix}`;
 };
 
-/**
- * Draw text using top-based PDF coordinates.
- */
-const drawTextAtTop = (
+const getVerificationNumber = (record, referenceNumber) => {
+  const existing = normalizePdfText(
+    record.verificationNumber || record.verificationReferenceNumber || "",
+  );
+
+  if (existing) {
+    return existing.toUpperCase();
+  }
+
+  return referenceNumber.replace(/^VLR-LOR-/i, "VLR-VER-");
+};
+
+/* ==========================================================================
+   PDF DRAWING HELPERS
+   All vertical positions use top-based coordinates.
+========================================================================== */
+
+const drawRectTop = (
+  page,
+  { x, top, width, height, color = COLORS.white, borderColor, borderWidth = 0 },
+) => {
+  page.drawRectangle({
+    x,
+    y: PAGE_HEIGHT - top - height,
+    width,
+    height,
+    color,
+    ...(borderColor
+      ? {
+          borderColor,
+          borderWidth,
+        }
+      : {}),
+  });
+};
+
+const drawLineTop = (
+  page,
+  x1,
+  top1,
+  x2,
+  top2,
+  color = COLORS.border,
+  thickness = 1,
+) => {
+  page.drawLine({
+    start: {
+      x: x1,
+      y: PAGE_HEIGHT - top1,
+    },
+    end: {
+      x: x2,
+      y: PAGE_HEIGHT - top2,
+    },
+    color,
+    thickness,
+  });
+};
+
+const drawCircleTop = (
+  page,
+  { x, top, radius, color = COLORS.white, borderColor, borderWidth = 0 },
+) => {
+  page.drawCircle({
+    x,
+    y: PAGE_HEIGHT - top,
+    size: radius,
+    color,
+    ...(borderColor
+      ? {
+          borderColor,
+          borderWidth,
+        }
+      : {}),
+  });
+};
+
+const drawPolylineTop = (page, points, color, thickness = 1) => {
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const current = points[index];
+    const next = points[index + 1];
+
+    drawLineTop(
+      page,
+      current.x,
+      current.top,
+      next.x,
+      next.top,
+      color,
+      thickness,
+    );
+  }
+};
+
+const drawWave = (
+  page,
+  topFunction,
+  color,
+  thickness,
+  startX = 0,
+  endX = PAGE_WIDTH,
+  segments = 48,
+) => {
+  const points = [];
+
+  for (let index = 0; index <= segments; index += 1) {
+    const ratio = index / segments;
+    const x = startX + (endX - startX) * ratio;
+
+    points.push({
+      x,
+      top: topFunction(ratio),
+    });
+  }
+
+  drawPolylineTop(page, points, color, thickness);
+};
+
+const fillHeaderWave = (page, topFunction) => {
+  const segments = 140;
+  const baseTop = 59;
+  const sliceWidth = PAGE_WIDTH / segments;
+
+  for (let index = 0; index < segments; index += 1) {
+    const ratio = (index + 0.5) / segments;
+    const curveTop = topFunction(ratio);
+
+    if (curveTop > baseTop) {
+      drawRectTop(page, {
+        x: index * sliceWidth,
+        top: baseTop,
+        width: sliceWidth + 0.5,
+        height: curveTop - baseTop,
+        color: COLORS.navyDark,
+      });
+    }
+  }
+};
+
+const fillFooterWave = (page, topFunction) => {
+  const segments = 140;
+  const sliceWidth = PAGE_WIDTH / segments;
+
+  for (let index = 0; index < segments; index += 1) {
+    const ratio = (index + 0.5) / segments;
+    const curveTop = topFunction(ratio);
+
+    drawRectTop(page, {
+      x: index * sliceWidth,
+      top: curveTop,
+      width: sliceWidth + 0.5,
+      height: PAGE_HEIGHT - curveTop,
+      color: COLORS.navyDark,
+    });
+  }
+};
+
+/* ==========================================================================
+   TEXT DRAWING HELPERS
+========================================================================== */
+
+const drawTextFit = (
   page,
   text,
   {
@@ -803,16 +361,32 @@ const drawTextAtTop = (
     width,
     font,
     size,
+    minSize = 6,
     color = COLORS.body,
     align = "left",
-    minimumSize = 6,
   },
 ) => {
   const safeText = normalizePdfText(text);
 
-  const fittedSize = fitFontSize(safeText, font, size, width, minimumSize);
+  if (!safeText) return 0;
+
+  let fittedSize = size;
+
+  while (
+    fittedSize > minSize &&
+    font.widthOfTextAtSize(safeText, fittedSize) > width
+  ) {
+    fittedSize = Math.max(minSize, fittedSize - 0.2);
+  }
 
   const textWidth = font.widthOfTextAtSize(safeText, fittedSize);
+
+  if (textWidth > width + 0.1) {
+    throw new Error(
+      `PDF text does not fit its assigned area: "${safeText}". ` +
+        "Increase the text area or shorten this value.",
+    );
+  }
 
   let drawX = x;
 
@@ -824,227 +398,1617 @@ const drawTextAtTop = (
 
   page.drawText(safeText, {
     x: drawX,
-    y: page.getHeight() - top - fittedSize,
+    y: PAGE_HEIGHT - top - fittedSize,
     size: fittedSize,
     font,
     color,
-    lineHeight: fittedSize * 1.2,
   });
+
+  return fittedSize;
 };
 
-/**
- * Draw a wrapped paragraph.
- *
- * This function does not draw a white rectangle behind the text.
- * The original PDF template artwork remains completely visible.
+const wrapText = (text, font, size, maxWidth) => {
+  const words = normalizePdfText(text).split(" ").filter(Boolean);
+
+  const lines = [];
+  let current = "";
+
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+
+    if (current && font.widthOfTextAtSize(candidate, size) > maxWidth) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = candidate;
+    }
+  }
+
+  if (current) lines.push(current);
+
+  return lines;
+};
+
+/*
+ * Draws rich text while preserving bold words inside paragraphs.
+ * Every line is measured before it is painted. Text that cannot fit
+ * generates a clear error instead of silently disappearing.
  */
-const drawWrappedText = (
+
+const drawRichParagraph = (
   page,
-  text,
+  runs,
   {
     x,
     top,
     width,
-    font,
-    size,
-    lineHeight,
-    maxLines,
+    regular,
+    bold,
+    size = 9,
     minSize = 8,
+    lineHeight = 13,
+    maxLines = 3,
     color = COLORS.body,
-    align = "left",
   },
 ) => {
-  let fittedSize = size;
+  const tokens = [];
 
-  let lines = wrapText(text, font, fittedSize, width);
+  for (const run of runs) {
+    const safeText = normalizePdfText(run.text);
+
+    if (!safeText) continue;
+
+    const font = run.bold ? bold : regular;
+
+    for (const word of safeText.split(" ")) {
+      if (!word) continue;
+
+      tokens.push({
+        text: word,
+        font,
+      });
+    }
+  }
+
+  const layoutLines = (fontSize) => {
+    const lines = [];
+    let currentLine = [];
+    let currentWidth = 0;
+
+    const spaceWidth = regular.widthOfTextAtSize(" ", fontSize);
+
+    for (const token of tokens) {
+      const tokenWidth = token.font.widthOfTextAtSize(token.text, fontSize);
+
+      const requiredWidth = currentLine.length
+        ? spaceWidth + tokenWidth
+        : tokenWidth;
+
+      if (currentLine.length && currentWidth + requiredWidth > width) {
+        lines.push(currentLine);
+
+        currentLine = [token];
+        currentWidth = tokenWidth;
+      } else {
+        currentLine.push(token);
+        currentWidth += requiredWidth;
+      }
+    }
+
+    if (currentLine.length) {
+      lines.push(currentLine);
+    }
+
+    return lines;
+  };
+
+  let fittedSize = size;
+  let lines = layoutLines(fittedSize);
 
   while (lines.length > maxLines && fittedSize > minSize) {
-    fittedSize = Math.max(minSize, fittedSize - 0.25);
-
-    lines = wrapText(text, font, fittedSize, width);
+    fittedSize = Math.max(minSize, fittedSize - 0.2);
+    lines = layoutLines(fittedSize);
   }
 
   if (lines.length > maxLines) {
     throw new Error(
-      "LOR paragraph does not fit its assigned area. " +
-        `Expected at most ${maxLines} lines, ` +
-        `received ${lines.length}. ` +
-        "Shorten the paragraph or adjust its layout area.",
+      `An LOR paragraph needs ${lines.length} lines, ` +
+        `but its layout allows only ${maxLines}. ` +
+        "The generated PDF was stopped to prevent missing text.",
     );
   }
 
-  const fittedLineHeight = lineHeight * (fittedSize / size);
+  const spaceWidth = regular.widthOfTextAtSize(" ", fittedSize);
 
-  lines.forEach((line, index) => {
-    drawTextAtTop(page, line, {
-      x,
-      top: top + index * fittedLineHeight,
-      width,
-      font,
-      size: fittedSize,
-      color,
-      align,
-      minimumSize: minSize,
-    });
+  lines.forEach((line, lineIndex) => {
+    let currentX = x;
+
+    const currentTop = top + lineIndex * lineHeight;
+
+    for (let index = 0; index < line.length; index += 1) {
+      const token = line[index];
+
+      page.drawText(token.text, {
+        x: currentX,
+        y: PAGE_HEIGHT - currentTop - fittedSize,
+        size: fittedSize,
+        font: token.font,
+        color,
+      });
+
+      currentX += token.font.widthOfTextAtSize(token.text, fittedSize);
+
+      if (index < line.length - 1) {
+        currentX += spaceWidth;
+      }
+    }
   });
-
-  return lines.length;
-};
-
-/* -------------------------------------------------------------------------- */
-/* INTERN INFORMATION FIELDS                                                  */
-/* -------------------------------------------------------------------------- */
-
-/**
- * Draws text directly on the original yellow information pill.
- *
- * Supports:
- * - Single-line text
- * - Two-line domains
- * - Two-line internship periods
- *
- * It does not paint a background rectangle.
- */
-const drawInfoField = (
-  page,
-  value,
-  { x, top, width, font, size = 8.7, lineHeight = 10.5 },
-) => {
-  const safeValue = normalizePdfText(value || "Not specified");
-
-  let chosenSize = size;
-
-  const periodParts = safeValue.split(" - ");
-
-  const isDatePeriod =
-    periodParts.length === 2 &&
-    /\d{4}$/.test(periodParts[0]) &&
-    /\d{4}$/.test(periodParts[1]);
-
-  let lines = isDatePeriod
-    ? [`${periodParts[0]} -`, periodParts[1]]
-    : wrapText(safeValue, font, chosenSize, width - 8);
-
-  const linesFit = (candidateLines, candidateSize) =>
-    candidateLines.every(
-      (line) => font.widthOfTextAtSize(line, candidateSize) <= width - 8,
-    );
-
-  while (
-    (lines.length > 2 || !linesFit(lines, chosenSize)) &&
-    chosenSize > 7.1
-  ) {
-    chosenSize -= 0.25;
-
-    lines = isDatePeriod
-      ? [`${periodParts[0]} -`, periodParts[1]]
-      : wrapText(safeValue, font, chosenSize, width - 8);
-  }
-
-  if (lines.length > 2) {
-    throw new Error(
-      `The LOR information field is too long to fit: ${safeValue}`,
-    );
-  }
-
-  const firstTop = lines.length === 1 ? top + 5 : top + 1.5;
-
-  lines.forEach((line, index) => {
-    drawTextAtTop(page, line, {
-      x: x + 4,
-      top: firstTop + index * lineHeight,
-      width: width - 8,
-      font,
-      size: chosenSize,
-      color: COLORS.heading,
-      align: "center",
-      minimumSize: 7,
-    });
-  });
-};
-
-/* -------------------------------------------------------------------------- */
-/* INTERN DETAILS                                                             */
-/* -------------------------------------------------------------------------- */
-
-const getInternshipPeriod = (details) => {
-  const start = formatDate(details.internshipStartDate);
-
-  const end = formatDate(details.internshipEndDate);
-
-  if (start === "Not specified" && end === "Not specified") {
-    return "Not specified";
-  }
-
-  return `${start} - ${end}`;
-};
-
-const getDuration = (details) =>
-  normalizePdfText(details.internshipDuration || "Not specified");
-
-const getReferenceNumber = (record) => {
-  const year = normalizePdfText(record.referenceYear);
-
-  const suffix = normalizePdfText(record.referenceSuffix);
-
-  if (!year || !suffix) {
-    throw new Error("The LOR record is missing its reference number.");
-  }
-
-  return `VLR-LOR-${year}-${suffix}`;
-};
-
-/* -------------------------------------------------------------------------- */
-/* PERSONALIZED RECOMMENDATION PARAGRAPHS                                     */
-/* -------------------------------------------------------------------------- */
-
-/**
- * These are the three personalized paragraphs.
- *
- * The fixed dedication paragraph, Key Strengths section and final
- * success-wish sentence are already part of the PDF background template.
- */
-const getRecommendationContent = (details) => {
-  const internName = normalizePdfText(details.name) || "the intern";
-
-  const domain = normalizePdfText(details.domain) || "their assigned domain";
 
   return {
-    opening:
-      `This is to sincerely recommend Mr./Ms. ${internName} for their commendable ` +
-      `performance and valuable contribution during their internship with ` +
-      `VELOOP Rewards.`,
-
-    contribution:
-      `During the internship, ${internName} actively worked on assigned ` +
-      `tasks and projects in the domain of ${domain}, demonstrating a ` +
-      `strong understanding of relevant concepts, a problem-solving ` +
-      `mindset, and the ability to apply their knowledge in practical scenarios.`,
-
-    closing:
-      `Based on their overall performance and contribution, I confidently ` +
-      `recommend ${internName} for future opportunities in roles aligned ` +
-      `with their skills and interests. I am assured that they will be a ` +
-      `valuable asset to any team or organization they choose to work with.`,
+    lines: lines.length,
+    height: lines.length * lineHeight,
+    fontSize: fittedSize,
   };
 };
 
-/* -------------------------------------------------------------------------- */
-/* INDIVIDUAL PDF GENERATION                                                  */
-/* -------------------------------------------------------------------------- */
-
-/**
- * Generates a personalized Individual LOR using the selected
- * VELoop PDF artwork.
- *
- * Important:
- * - Does not cover the original template with white rectangles.
- * - Preserves all fixed template artwork.
- * - Uses Unicode-compatible embedded fonts.
- * - Preserves the original reference number.
- * - Preserves the passed issue date.
- * - Draws all personalized paragraphs in their assigned areas.
+/*
+ * Intern detail cards support one or two lines.
+ * Long values are reduced slightly before an error is thrown.
  */
+
+const drawInfoValue = (
+  page,
+  value,
+  { x, top, width, regular, bold, size = 8.5, maxLines = 2 },
+) => {
+  const safeValue = normalizePdfText(value || "Not specified");
+
+  let fittedSize = size;
+  let lines = wrapText(safeValue, bold, fittedSize, width - 12);
+
+  while (lines.length > maxLines && fittedSize > 6.5) {
+    fittedSize = Math.max(6.5, fittedSize - 0.2);
+
+    lines = wrapText(safeValue, bold, fittedSize, width - 12);
+  }
+
+  if (lines.length > maxLines) {
+    throw new Error(`Intern information cannot fit its card: "${safeValue}".`);
+  }
+
+  const lineHeight = 9.6;
+  const totalHeight = lines.length * lineHeight;
+
+  const firstTop = top + (26 - totalHeight) / 2 + 1;
+
+  lines.forEach((line, index) => {
+    drawTextFit(page, line, {
+      x: x + 6,
+      top: firstTop + index * lineHeight,
+      width: width - 12,
+      font: bold,
+      size: fittedSize,
+      minSize: 6.5,
+      color: COLORS.heading,
+      align: "center",
+    });
+  });
+};
+
+/* ==========================================================================
+   VECTOR BRAND ELEMENTS
+========================================================================== */
+
+const drawBrandV = (page, x, top, size, color = COLORS.gold) => {
+  drawLineTop(page, x, top, x + size * 0.48, top + size, color, 5);
+
+  drawLineTop(page, x + size * 0.48, top + size, x + size, top, color, 5);
+
+  drawLineTop(
+    page,
+    x + size * 0.18,
+    top + 1,
+    x + size * 0.48,
+    top + size * 0.65,
+    COLORS.goldLight,
+    1,
+  );
+};
+
+const drawStar = (page, centerX, centerTop, radius, color = COLORS.gold) => {
+  const points = [];
+
+  for (let index = 0; index < 10; index += 1) {
+    const angle = -Math.PI / 2 + (index * Math.PI) / 5;
+
+    const currentRadius = index % 2 === 0 ? radius : radius * 0.43;
+
+    points.push({
+      x: centerX + Math.cos(angle) * currentRadius,
+      top: centerTop + Math.sin(angle) * currentRadius,
+    });
+  }
+
+  points.push(points[0]);
+
+  drawPolylineTop(page, points, color, 0.9);
+};
+
+const drawLaurelBranch = (page, centerX, top, direction = 1) => {
+  const stemPoints = [];
+
+  for (let index = 0; index <= 8; index += 1) {
+    const ratio = index / 8;
+
+    stemPoints.push({
+      x: centerX + direction * ratio * 17,
+      top: top + 35 - ratio * 34,
+    });
+  }
+
+  drawPolylineTop(page, stemPoints, COLORS.gold, 1.1);
+
+  for (let index = 0; index < 7; index += 1) {
+    const ratio = index / 7;
+
+    const stemX = centerX + direction * ratio * 15;
+
+    const stemTop = top + 33 - ratio * 30;
+
+    const leafDirection = index % 2 === 0 ? -1 : 1;
+
+    drawLineTop(
+      page,
+      stemX,
+      stemTop,
+      stemX + direction * leafDirection * 5,
+      stemTop - 5,
+      COLORS.gold,
+      1.8,
+    );
+
+    drawLineTop(
+      page,
+      stemX,
+      stemTop,
+      stemX + direction * leafDirection * 5,
+      stemTop - 1,
+      COLORS.goldLight,
+      0.8,
+    );
+  }
+};
+
+const drawMiniCodeIcon = (page, x, top, bold) => {
+  drawRectTop(page, {
+    x,
+    top,
+    width: 22,
+    height: 20,
+    color: COLORS.navy,
+    borderColor: COLORS.white,
+    borderWidth: 1,
+  });
+
+  drawTextFit(page, "</>", {
+    x: x + 2,
+    top: top + 5,
+    width: 18,
+    font: bold,
+    size: 7,
+    minSize: 6,
+    color: COLORS.white,
+    align: "center",
+  });
+};
+
+const drawMiniLayersIcon = (page, x, top) => {
+  drawPolylineTop(
+    page,
+    [
+      { x: x + 10, top: top + 1 },
+      { x: x + 21, top: top + 7 },
+      { x: x + 10, top: top + 13 },
+      { x: x, top: top + 7 },
+      { x: x + 10, top: top + 1 },
+    ],
+    COLORS.white,
+    1.2,
+  );
+
+  drawPolylineTop(
+    page,
+    [
+      { x: x + 1, top: top + 12 },
+      { x: x + 10, top: top + 18 },
+      { x: x + 20, top: top + 12 },
+    ],
+    COLORS.white,
+    1.2,
+  );
+};
+
+const drawMiniPeopleIcon = (page, x, top) => {
+  drawCircleTop(page, {
+    x: x + 7,
+    top: top + 6,
+    radius: 4,
+    color: COLORS.navy,
+    borderColor: COLORS.white,
+    borderWidth: 1,
+  });
+
+  drawCircleTop(page, {
+    x: x + 17,
+    top: top + 7,
+    radius: 3.5,
+    color: COLORS.navy,
+    borderColor: COLORS.white,
+    borderWidth: 1,
+  });
+
+  drawLineTop(page, x + 1, top + 19, x + 13, top + 19, COLORS.white, 1.5);
+
+  drawLineTop(page, x + 11, top + 19, x + 23, top + 19, COLORS.white, 1.5);
+
+  drawLineTop(page, x + 2, top + 19, x + 4, top + 14, COLORS.white, 1);
+
+  drawLineTop(page, x + 22, top + 19, x + 20, top + 15, COLORS.white, 1);
+};
+
+/* ==========================================================================
+   HEADER
+========================================================================== */
+
+const drawHeader = (page, fonts) => {
+  const { regular, bold } = fonts;
+
+  // Navy header base.
+  drawRectTop(page, {
+    x: 0,
+    top: 0,
+    width: PAGE_WIDTH,
+    height: 59,
+    color: COLORS.navyDark,
+  });
+
+  // Fill the lower header area following the curved edge.
+  fillHeaderWave(page, (t) => 84 - 27 * t + 7 * Math.sin(Math.PI * t));
+
+  // Two gold curves below the header.
+  drawWave(
+    page,
+    (t) => 84 - 27 * t + 7 * Math.sin(Math.PI * t),
+    COLORS.gold,
+    4.2,
+  );
+
+  drawWave(
+    page,
+    (t) => 88 - 27 * t + 7 * Math.sin(Math.PI * t),
+    COLORS.goldLight,
+    0.9,
+  );
+
+  // Brand logo drawn as vector strokes.
+  drawBrandV(page, 31, 12, 32);
+
+  drawTextFit(page, "VELOOP REWARDS", {
+    x: 72,
+    top: 12,
+    width: 174,
+    font: bold,
+    size: 16,
+    minSize: 13,
+    color: COLORS.white,
+  });
+
+  drawTextFit(page, "Learn. Build. Contribute. Grow.", {
+    x: 73,
+    top: 34,
+    width: 174,
+    font: regular,
+    size: 8.2,
+    minSize: 7,
+    color: COLORS.white,
+  });
+
+  // Header divider.
+  drawLineTop(page, 267, 12, 267, 45, COLORS.white, 0.8);
+
+  // Feature 1: Internship Program.
+  // drawMiniCodeIcon(page, 286, 17);
+  drawMiniCodeIcon(page, 286, 17, bold);
+
+  drawTextFit(page, "Internship", {
+    x: 314,
+    top: 17,
+    width: 70,
+    font: regular,
+    size: 8,
+    minSize: 7,
+    color: COLORS.white,
+  });
+
+  drawTextFit(page, "Program", {
+    x: 314,
+    top: 29,
+    width: 70,
+    font: regular,
+    size: 8,
+    minSize: 7,
+    color: COLORS.white,
+  });
+
+  // Feature 2: Product Development.
+  drawMiniLayersIcon(page, 397, 17);
+
+  drawTextFit(page, "Product", {
+    x: 425,
+    top: 17,
+    width: 66,
+    font: regular,
+    size: 8,
+    minSize: 7,
+    color: COLORS.white,
+  });
+
+  drawTextFit(page, "Development", {
+    x: 425,
+    top: 29,
+    width: 72,
+    font: regular,
+    size: 8,
+    minSize: 7,
+    color: COLORS.white,
+  });
+
+  // Feature 3: Talent Acceleration.
+  drawMiniPeopleIcon(page, 500, 17);
+
+  drawTextFit(page, "Talent", {
+    x: 528,
+    top: 17,
+    width: 63,
+    font: regular,
+    size: 8,
+    minSize: 7,
+    color: COLORS.white,
+  });
+
+  drawTextFit(page, "Acceleration", {
+    x: 528,
+    top: 29,
+    width: 64,
+    font: regular,
+    size: 8,
+    minSize: 7,
+    color: COLORS.white,
+  });
+};
+
+/* ==========================================================================
+   TITLE AND DOCUMENT METADATA
+========================================================================== */
+
+const drawTitleAndMetadata = (
+  page,
+  fonts,
+  referenceNumber,
+  verificationNumber,
+  issueDate,
+) => {
+  const { regular, bold, titleFont } = fonts;
+
+  // Gold laurel branches.
+  drawLaurelBranch(page, 79, 86, -1);
+  drawLaurelBranch(page, 516, 86, 1);
+
+  drawTextFit(page, "LETTER OF RECOMMENDATION", {
+    x: 88,
+    top: 78,
+    width: 420,
+    font: titleFont,
+    size: 23,
+    minSize: 19,
+    color: COLORS.heading,
+    align: "center",
+  });
+
+  // Decorative stars and separator lines.
+  drawLineTop(page, 193, 122, 266, 122, COLORS.gold, 0.9);
+  drawLineTop(page, 329, 122, 402, 122, COLORS.gold, 0.9);
+
+  drawStar(page, 280, 122, 5);
+  drawStar(page, 297, 122, 7);
+  drawStar(page, 314, 122, 5);
+
+  // Metadata capsules.
+  const metadata = [
+    {
+      x: 36,
+      width: 174,
+      text: `LOR Ref. No.: ${referenceNumber}`,
+    },
+    {
+      x: 220,
+      width: 174,
+      text: `Verification No.: ${verificationNumber}`,
+    },
+    {
+      x: 404,
+      width: 155,
+      text: `Issue Date: ${issueDate}`,
+    },
+  ];
+
+  for (const item of metadata) {
+    drawRectTop(page, {
+      x: item.x,
+      top: 136,
+      width: item.width,
+      height: 22,
+      color: COLORS.white,
+      borderColor: COLORS.gold,
+      borderWidth: 0.9,
+    });
+
+    drawTextFit(page, item.text, {
+      x: item.x + 5,
+      top: 142,
+      width: item.width - 10,
+      font: bold,
+      size: 7.4,
+      minSize: 6.1,
+      color: COLORS.heading,
+      align: "center",
+    });
+  }
+};
+
+/* ==========================================================================
+   INFORMATION PANEL ICONS
+========================================================================== */
+
+const drawPersonIcon = (page, centerX, top) => {
+  drawCircleTop(page, {
+    x: centerX,
+    top: top + 5,
+    radius: 5,
+    color: COLORS.white,
+    borderColor: COLORS.navy,
+    borderWidth: 1.8,
+  });
+
+  drawLineTop(
+    page,
+    centerX - 9,
+    top + 23,
+    centerX - 7,
+    top + 14,
+    COLORS.navy,
+    1.8,
+  );
+
+  drawLineTop(
+    page,
+    centerX - 7,
+    top + 14,
+    centerX + 7,
+    top + 14,
+    COLORS.navy,
+    1.8,
+  );
+
+  drawLineTop(
+    page,
+    centerX + 7,
+    top + 14,
+    centerX + 9,
+    top + 23,
+    COLORS.navy,
+    1.8,
+  );
+
+  drawLineTop(
+    page,
+    centerX - 9,
+    top + 23,
+    centerX + 9,
+    top + 23,
+    COLORS.navy,
+    1.8,
+  );
+};
+
+const drawLayersFieldIcon = (page, centerX, top) => {
+  drawPolylineTop(
+    page,
+    [
+      { x: centerX, top: top + 1 },
+      { x: centerX + 12, top: top + 8 },
+      { x: centerX, top: top + 15 },
+      { x: centerX - 12, top: top + 8 },
+      { x: centerX, top: top + 1 },
+    ],
+    COLORS.navy,
+    1.6,
+  );
+
+  drawPolylineTop(
+    page,
+    [
+      { x: centerX - 10, top: top + 14 },
+      { x: centerX, top: top + 20 },
+      { x: centerX + 10, top: top + 14 },
+    ],
+    COLORS.navy,
+    1.6,
+  );
+
+  drawPolylineTop(
+    page,
+    [
+      { x: centerX - 10, top: top + 19 },
+      { x: centerX, top: top + 25 },
+      { x: centerX + 10, top: top + 19 },
+    ],
+    COLORS.navy,
+    1.6,
+  );
+};
+
+const drawCalendarIcon = (page, centerX, top) => {
+  drawRectTop(page, {
+    x: centerX - 10,
+    top: top + 4,
+    width: 20,
+    height: 18,
+    color: COLORS.white,
+    borderColor: COLORS.navy,
+    borderWidth: 1.6,
+  });
+
+  drawLineTop(
+    page,
+    centerX - 10,
+    top + 10,
+    centerX + 10,
+    top + 10,
+    COLORS.navy,
+    1.3,
+  );
+
+  drawLineTop(page, centerX - 5, top + 1, centerX - 5, top + 7, COLORS.navy, 2);
+
+  drawLineTop(page, centerX + 5, top + 1, centerX + 5, top + 7, COLORS.navy, 2);
+
+  drawCircleTop(page, {
+    x: centerX - 4,
+    top: top + 15,
+    radius: 1.1,
+    color: COLORS.gold,
+  });
+
+  drawCircleTop(page, {
+    x: centerX + 3,
+    top: top + 15,
+    radius: 1.1,
+    color: COLORS.gold,
+  });
+};
+
+const drawClockIcon = (page, centerX, top) => {
+  drawCircleTop(page, {
+    x: centerX,
+    top: top + 12,
+    radius: 11,
+    color: COLORS.white,
+    borderColor: COLORS.navy,
+    borderWidth: 1.8,
+  });
+
+  drawLineTop(page, centerX, top + 12, centerX, top + 5, COLORS.navy, 1.6);
+
+  drawLineTop(page, centerX, top + 12, centerX + 5, top + 15, COLORS.navy, 1.6);
+};
+
+/* ==========================================================================
+   INTERN INFORMATION PANEL
+========================================================================== */
+
+const drawInformationPanel = (page, fonts, details) => {
+  const { regular, bold } = fonts;
+
+  const panelX = 27;
+  const panelTop = 228;
+  const panelWidth = 541;
+  const panelHeight = 91;
+  const columnWidth = panelWidth / 4;
+
+  drawRectTop(page, {
+    x: panelX,
+    top: panelTop,
+    width: panelWidth,
+    height: panelHeight,
+    color: rgb(252 / 255, 253 / 255, 255 / 255),
+    borderColor: COLORS.border,
+    borderWidth: 0.85,
+  });
+
+  const fields = [
+    {
+      label: "Intern ID",
+      value: details.internId,
+      icon: drawPersonIcon,
+      size: 8.6,
+    },
+    {
+      label: "Domain",
+      value: details.domain,
+      icon: drawLayersFieldIcon,
+      size: 8.4,
+    },
+    {
+      label: "Internship Period",
+      value: getInternshipPeriod(details),
+      icon: drawCalendarIcon,
+      size: 7.9,
+    },
+    {
+      label: "Duration",
+      value: getDuration(details),
+      icon: drawClockIcon,
+      size: 8.6,
+    },
+  ];
+
+  fields.forEach((field, index) => {
+    const columnX = panelX + index * columnWidth;
+    const centerX = columnX + columnWidth / 2;
+
+    if (index > 0) {
+      drawLineTop(
+        page,
+        columnX,
+        panelTop + 15,
+        columnX,
+        panelTop + 77,
+        COLORS.border,
+        0.75,
+      );
+    }
+
+    field.icon(page, centerX, panelTop + 9);
+
+    drawTextFit(page, field.label, {
+      x: columnX + 5,
+      top: panelTop + 38,
+      width: columnWidth - 10,
+      font: bold,
+      size: 8.3,
+      minSize: 7.2,
+      color: COLORS.heading,
+      align: "center",
+    });
+
+    drawRectTop(page, {
+      x: columnX + 8,
+      top: panelTop + 57,
+      width: columnWidth - 16,
+      height: 26,
+      color: COLORS.goldPill,
+    });
+
+    let value = field.value;
+
+    // The period gets a natural two-line break for the A4 card.
+    if (index === 2) {
+      const parts = String(value || "").split(" - ");
+
+      if (
+        parts.length === 2 &&
+        parts[0] !== "Not specified" &&
+        parts[1] !== "Not specified"
+      ) {
+        value = `${parts[0]} - ${parts[1]}`;
+      }
+    }
+
+    drawInfoValue(page, value, {
+      x: columnX + 8,
+      top: panelTop + 57,
+      width: columnWidth - 16,
+      regular,
+      bold,
+      size: field.size,
+      maxLines: 2,
+    });
+  });
+};
+
+/* ==========================================================================
+   KEY STRENGTHS PANEL
+========================================================================== */
+
+const drawCheckMark = (page, centerX, centerTop) => {
+  drawCircleTop(page, {
+    x: centerX,
+    top: centerTop,
+    radius: 5.8,
+    color: COLORS.gold,
+  });
+
+  drawLineTop(
+    page,
+    centerX - 2.7,
+    centerTop,
+    centerX - 0.5,
+    centerTop + 2.2,
+    COLORS.white,
+    1.2,
+  );
+
+  drawLineTop(
+    page,
+    centerX - 0.5,
+    centerTop + 2.2,
+    centerX + 3.2,
+    centerTop - 2.2,
+    COLORS.white,
+    1.2,
+  );
+};
+
+const drawStrengthsPanel = (page, fonts) => {
+  const { regular, bold } = fonts;
+
+  const panelX = 27;
+  const panelTop = 423;
+  const panelWidth = 541;
+  const panelHeight = 105;
+
+  drawRectTop(page, {
+    x: panelX,
+    top: panelTop,
+    width: panelWidth,
+    height: panelHeight,
+    color: COLORS.white,
+    borderColor: COLORS.gold,
+    borderWidth: 0.85,
+  });
+
+  // Navy title tab.
+  drawRectTop(page, {
+    x: 27,
+    top: 411,
+    width: 232,
+    height: 29,
+    color: COLORS.navy,
+  });
+
+  drawLineTop(page, 27, 411, 259, 411, COLORS.gold, 1.5);
+
+  drawLineTop(page, 254, 411, 263, 440, COLORS.gold, 3);
+
+  drawTextFit(page, "Key Strengths & Contributions", {
+    x: 48,
+    top: 420,
+    width: 200,
+    font: bold,
+    size: 10.6,
+    minSize: 9,
+    color: COLORS.white,
+  });
+
+  const strengths = [
+    {
+      label: "Technical Skills:",
+      text: "Applied and strengthened domain-specific skills through practical development work.",
+    },
+    {
+      label: "Problem Solving:",
+      text: "Approached tasks with logical thinking and effective solutions.",
+    },
+    {
+      label: "Collaboration:",
+      text: "Worked well with the team and maintained clear communication.",
+    },
+    {
+      label: "Work Ethic:",
+      text: "Consistent, punctual, and committed to assigned responsibilities.",
+    },
+    {
+      label: "Learning Mindset:",
+      text: "Showed a strong intent to learn, take feedback, and improve continuously.",
+    },
+  ];
+
+  strengths.forEach((item, index) => {
+    const rowTop = 451 + index * 14;
+
+    drawCheckMark(page, 49, rowTop + 4);
+
+    drawRichParagraph(
+      page,
+      [
+        {
+          text: item.label,
+          bold: true,
+        },
+        {
+          text: item.text,
+          bold: false,
+        },
+      ],
+      {
+        x: 63,
+        top: rowTop,
+        width: 493,
+        regular,
+        bold,
+        size: 8.1,
+        minSize: 7.4,
+        lineHeight: 10,
+        maxLines: 1,
+      },
+    );
+  });
+};
+
+/* ==========================================================================
+   SEAL - RECREATED AS VECTOR GRAPHICS
+========================================================================== */
+
+const drawOfficialSeal = (page, fonts) => {
+  const { regular, bold } = fonts;
+
+  const centerX = 298;
+  const centerTop = 681;
+
+  drawCircleTop(page, {
+    x: centerX,
+    top: centerTop,
+    radius: 39,
+    color: COLORS.white,
+    borderColor: COLORS.navy,
+    borderWidth: 1.3,
+  });
+
+  drawCircleTop(page, {
+    x: centerX,
+    top: centerTop,
+    radius: 33,
+    color: COLORS.white,
+    borderColor: COLORS.navy,
+    borderWidth: 0.7,
+  });
+
+  // drawTextFit(page, "VELOOP REWARDS", {
+  //   x: centerX - 30,
+  //   top: 652,
+  //   width: 60,
+  //   font: bold,
+  //   size: 7.1,
+  //   minSize: 6.2,
+  //   color: COLORS.navy,
+  //   align: "center",
+  // });
+  drawTextFit(page, "VELOOP REWARDS", {
+    x: centerX - 37,
+    top: 652,
+    width: 74,
+    font: bold,
+    size: 7.1,
+    minSize: 6.2,
+    color: COLORS.navy,
+    align: "center",
+  });
+
+  // Central V monogram.
+  drawBrandV(page, centerX - 17, 666, 34, COLORS.navy);
+
+  // Side laurel-like detail.
+  drawLaurelBranch(page, centerX - 22, 676, -1);
+  drawLaurelBranch(page, centerX + 22, 676, 1);
+
+  drawTextFit(page, "OFFICIAL SEAL", {
+    x: centerX - 31,
+    top: 706,
+    width: 62,
+    font: bold,
+    size: 7,
+    minSize: 6,
+    color: COLORS.navy,
+    align: "center",
+  });
+};
+
+/* ==========================================================================
+   SIGNATURE AND QR AREA
+========================================================================== */
+
+const drawSignatureAndQr = (page, fonts, signatureImage, qrImage) => {
+  const { regular, bold } = fonts;
+
+  // ---------------------------
+  // SIGNATURE
+  // ---------------------------
+
+  page.drawImage(signatureImage, {
+    x: 39,
+    y: PAGE_HEIGHT - 640 - 37,
+    width: 133,
+    height: 37,
+  });
+
+  drawLineTop(page, 37, 681, 174, 681, COLORS.gold, 1.1);
+
+  drawTextFit(page, "Ayan Alam", {
+    x: 38,
+    top: 690,
+    width: 135,
+    font: bold,
+    size: 12,
+    minSize: 10,
+    color: COLORS.heading,
+  });
+
+  drawTextFit(page, "Chief Executive Officer", {
+    x: 38,
+    top: 706,
+    width: 140,
+    font: regular,
+    size: 9.1,
+    minSize: 8,
+    color: COLORS.body,
+  });
+
+  drawTextFit(page, "VELOOP Rewards", {
+    x: 38,
+    top: 720,
+    width: 140,
+    font: regular,
+    size: 9.1,
+    minSize: 8,
+    color: COLORS.body,
+  });
+
+  // ---------------------------
+  // VELoop VECTOR SEAL
+  // ---------------------------
+
+  drawOfficialSeal(page, fonts);
+
+  // ---------------------------
+  // UDYAM QR CODE
+  // ---------------------------
+
+  const qrBoxX = 395;
+  const qrBoxTop = 642;
+  const qrBoxSize = 69;
+
+  drawRectTop(page, {
+    x: qrBoxX,
+    top: qrBoxTop,
+    width: qrBoxSize,
+    height: qrBoxSize,
+    color: COLORS.white,
+    borderColor: COLORS.gold,
+    borderWidth: 1.1,
+  });
+
+  page.drawImage(qrImage, {
+    x: qrBoxX + 5,
+    y: PAGE_HEIGHT - qrBoxTop - 64,
+    width: 59,
+    height: 59,
+  });
+
+  drawTextFit(page, "Udyam Registration", {
+    x: 471,
+    top: 647,
+    width: 116,
+    font: bold,
+    size: 8.5,
+    minSize: 7.5,
+    color: COLORS.heading,
+  });
+
+  drawRichParagraph(
+    page,
+    [
+      {
+        text: "Scan the QR code to view our Udyam (MSME) Registration details.",
+      },
+    ],
+    {
+      x: 471,
+      top: 664,
+      width: 116,
+      regular,
+      bold,
+      size: 7.7,
+      minSize: 7,
+      lineHeight: 10,
+      maxLines: 4,
+    },
+  );
+};
+
+/* ==========================================================================
+   FOOTER
+========================================================================== */
+
+const drawFooter = (page, fonts) => {
+  const { regular, bold } = fonts;
+
+  // Navy footer base.
+  drawRectTop(page, {
+    x: 0,
+    top: 780,
+    width: PAGE_WIDTH,
+    height: PAGE_HEIGHT - 780,
+    color: COLORS.navyDark,
+  });
+
+  // Fill the footer following its curved upper edge.
+  fillFooterWave(page, (t) => 753 + 27 * t - 5 * Math.sin(Math.PI * t));
+
+  // Curved gold upper edge.
+  drawWave(
+    page,
+    (t) => 753 + 27 * t - 5 * Math.sin(Math.PI * t),
+    COLORS.gold,
+    4.5,
+  );
+
+  drawWave(
+    page,
+    (t) => 757 + 27 * t - 5 * Math.sin(Math.PI * t),
+    COLORS.goldLight,
+    1,
+  );
+
+  // Company policy area.
+  drawCircleTop(page, {
+    x: 39,
+    top: 807,
+    radius: 8,
+    color: COLORS.navy,
+    borderColor: COLORS.white,
+    borderWidth: 1,
+  });
+
+  drawTextFit(page, "↗", {
+    x: 33,
+    top: 801,
+    width: 12,
+    font: bold,
+    size: 9,
+    minSize: 8,
+    color: COLORS.white,
+    align: "center",
+  });
+
+  drawTextFit(page, "Company Policy:", {
+    x: 57,
+    top: 798,
+    width: 115,
+    font: bold,
+    size: 8.5,
+    minSize: 7.5,
+    color: COLORS.white,
+  });
+
+  drawTextFit(page, "https://veloopconsultancy.com/policies/", {
+    x: 57,
+    top: 815,
+    width: 195,
+    font: regular,
+    size: 7.1,
+    minSize: 6.2,
+    color: COLORS.white,
+  });
+
+  // Footer divider.
+  drawLineTop(page, 273, 795, 273, 829, COLORS.goldLight, 0.8);
+
+  // LinkedIn icon.
+  drawRectTop(page, {
+    x: 294,
+    top: 800,
+    width: 19,
+    height: 19,
+    color: COLORS.white,
+  });
+
+  drawTextFit(page, "in", {
+    x: 296,
+    top: 804,
+    width: 15,
+    font: bold,
+    size: 9,
+    minSize: 8,
+    color: COLORS.navy,
+    align: "center",
+  });
+
+  drawTextFit(page, "Official LinkedIn:", {
+    x: 321,
+    top: 798,
+    width: 125,
+    font: bold,
+    size: 8.5,
+    minSize: 7.5,
+    color: COLORS.white,
+  });
+
+  drawTextFit(page, "https://www.linkedin.com/company/veloop-rewards/", {
+    x: 321,
+    top: 815,
+    width: 255,
+    font: regular,
+    size: 7,
+    minSize: 6,
+    color: COLORS.white,
+  });
+};
+
+/* ==========================================================================
+   SUBTLE BACKGROUND DECORATION
+========================================================================== */
+
+const drawBackgroundDetails = (page) => {
+  // Fine pale-blue waves on the lower right, matching the reference artwork.
+  for (let index = 0; index < 5; index += 1) {
+    const baseTop = 690 + index * 11;
+
+    drawWave(
+      page,
+      (t) => baseTop + 12 * Math.sin(Math.PI * t) - 15 * t,
+      COLORS.paleBlue,
+      0.65,
+      405,
+      PAGE_WIDTH,
+      30,
+    );
+  }
+
+  // Very subtle top-right lines.
+  for (let index = 0; index < 3; index += 1) {
+    drawLineTop(
+      page,
+      500,
+      166 + index * 6,
+      595,
+      150 + index * 6,
+      COLORS.paleBlue,
+      0.45,
+    );
+  }
+};
+
+/* ==========================================================================
+   COMPLETE VECTOR PAGE
+========================================================================== */
+
+const drawVectorLorPage = async ({ record, issueDate }) => {
+  const details = record.internDetails;
+
+  const pdfDoc = await PDFDocument.create();
+
+  pdfDoc.setTitle("VELOOP Rewards - Letter of Recommendation");
+  pdfDoc.setAuthor("VELOOP Rewards");
+  pdfDoc.setSubject("Official Letter of Recommendation");
+  pdfDoc.setCreator("VELOOP Rewards LOR Generator");
+
+  pdfDoc.setProducer("VELOOP Rewards Vector PDF Generator");
+
+  const page = pdfDoc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
+
+  const fonts = await embedFonts(pdfDoc);
+
+  // These two are the only raster assets used in the new template.
+  const [qrBytes, signatureBytes] = await Promise.all([
+    readRequiredAsset("udyam-qr.png", "Udyam QR code"),
+    readRequiredAsset("ceo-signature.jpeg", "CEO signature"),
+  ]);
+
+  let qrImage;
+  let signatureImage;
+
+  try {
+    qrImage = await pdfDoc.embedPng(qrBytes);
+  } catch {
+    throw new Error(
+      "The Udyam QR file is not a valid PNG image. " +
+        "Use the original udyam-qr.png asset.",
+    );
+  }
+
+  try {
+    signatureImage = await pdfDoc.embedJpg(signatureBytes);
+  } catch {
+    throw new Error(
+      "The CEO signature file is not a valid JPEG image. " +
+        "Use the original ceo-signature.jpg asset.",
+    );
+  }
+
+  const referenceNumber = getReferenceNumber(record);
+
+  const verificationNumber = getVerificationNumber(record, referenceNumber);
+
+  const displayDate = formatIssueDate(issueDate);
+
+  const internName = normalizePdfText(details.name);
+  const domain = normalizePdfText(details.domain);
+
+  if (!internName || !domain || !details.internId) {
+    throw new Error(
+      "The LOR record is missing the intern name, intern ID or domain.",
+    );
+  }
+
+  // White page background.
+  drawRectTop(page, {
+    x: 0,
+    top: 0,
+    width: PAGE_WIDTH,
+    height: PAGE_HEIGHT,
+    color: COLORS.white,
+  });
+
+  // Decorative details behind body content.
+  drawBackgroundDetails(page);
+
+  // Header and title.
+  drawHeader(page, fonts);
+
+  drawTitleAndMetadata(
+    page,
+    fonts,
+    referenceNumber,
+    verificationNumber,
+    displayDate,
+  );
+
+  const { regular, bold } = fonts;
+
+  /* ----------------------------------------------------------------------
+     GREETING
+  ---------------------------------------------------------------------- */
+
+  drawTextFit(page, "To Whom It May Concern,", {
+    x: 38,
+    top: 170,
+    width: 520,
+    font: bold,
+    size: 12.5,
+    minSize: 11,
+    color: COLORS.heading,
+  });
+
+  /* ----------------------------------------------------------------------
+     OPENING PARAGRAPH
+     Dynamic: name
+  ---------------------------------------------------------------------- */
+
+  drawRichParagraph(
+    page,
+    [
+      {
+        text: "This is to sincerely recommend Mr./Ms.",
+      },
+      {
+        text: internName,
+        bold: true,
+      },
+      {
+        text:
+          " for their commendable performance and valuable " +
+          "contribution during their internship with",
+      },
+      {
+        text: " VELOOP Rewards.",
+        bold: true,
+      },
+    ],
+    {
+      x: 38,
+      top: 190,
+      width: 520,
+      regular,
+      bold,
+      size: 9.7,
+      minSize: 8.6,
+      lineHeight: 12.5,
+      maxLines: 3,
+    },
+  );
+
+  /* ----------------------------------------------------------------------
+     FOUR-COLUMN INTERN INFORMATION PANEL
+     Dynamic: ID, domain, dates and duration
+  ---------------------------------------------------------------------- */
+
+  drawInformationPanel(page, fonts, details);
+
+  /* ----------------------------------------------------------------------
+     CONTRIBUTION PARAGRAPH
+     Dynamic: intern name and domain
+  ---------------------------------------------------------------------- */
+
+  drawRichParagraph(
+    page,
+    [
+      {
+        text: "During the internship,",
+      },
+      {
+        text: ` ${internName}`,
+        bold: true,
+      },
+      {
+        text: " actively worked on assigned tasks and projects in the domain of",
+      },
+      {
+        text: ` ${domain}`,
+        bold: true,
+      },
+      {
+        text:
+          ", demonstrating a strong understanding of relevant concepts, " +
+          "a problem-solving mindset, and the ability to apply their " +
+          "knowledge in practical scenarios.",
+      },
+    ],
+    {
+      x: 38,
+      top: 327,
+      width: 520,
+      regular,
+      bold,
+      size: 9.1,
+      minSize: 8.2,
+      lineHeight: 12.5,
+      maxLines: 3,
+    },
+  );
+
+  /* ----------------------------------------------------------------------
+     DEDICATION / PROFESSIONALISM PARAGRAPH
+     Fixed text from the supplied reference design
+  ---------------------------------------------------------------------- */
+
+  drawRichParagraph(
+    page,
+    [
+      {
+        text:
+          "They consistently showed dedication, responsibility, and " +
+          "professionalism throughout the internship. Their contributions " +
+          "to project development, task execution, and team collaboration " +
+          "reflected good technical skills, initiative, and a continuous " +
+          "willingness to learn and improve.",
+      },
+    ],
+    {
+      x: 38,
+      top: 369,
+      width: 520,
+      regular,
+      bold,
+      size: 9.1,
+      minSize: 8.2,
+      lineHeight: 12.5,
+      maxLines: 3,
+    },
+  );
+
+  /* ----------------------------------------------------------------------
+     KEY STRENGTHS & CONTRIBUTIONS
+     All five descriptions are actual PDF text.
+  ---------------------------------------------------------------------- */
+
+  drawStrengthsPanel(page, fonts);
+
+  /* ----------------------------------------------------------------------
+     RECOMMENDATION / CLOSING PARAGRAPH
+     Dynamic: intern name
+  ---------------------------------------------------------------------- */
+
+  drawRichParagraph(
+    page,
+    [
+      {
+        text:
+          "Based on their overall performance and contribution, I confidently " +
+          "recommend",
+      },
+      {
+        text: ` ${internName}`,
+        bold: true,
+      },
+      {
+        text:
+          " for future opportunities in roles aligned with their skills " +
+          "and interests. I am assured that they will be a valuable asset " +
+          "to any team or organization they choose to work with.",
+      },
+    ],
+    {
+      x: 38,
+      top: 541,
+      width: 520,
+      regular,
+      bold,
+      size: 9.1,
+      minSize: 8.2,
+      lineHeight: 12.5,
+      maxLines: 3,
+    },
+  );
+
+  /* ----------------------------------------------------------------------
+     FINAL WISH
+     Fixed text
+  ---------------------------------------------------------------------- */
+
+  drawTextFit(
+    page,
+    "We wish them continued success in their academic and professional journey ahead.",
+    {
+      x: 38,
+      top: 584,
+      width: 520,
+      font: regular,
+      size: 9.1,
+      minSize: 8,
+      color: COLORS.body,
+    },
+  );
+
+  /* ----------------------------------------------------------------------
+     SIGN-OFF
+  ---------------------------------------------------------------------- */
+
+  drawTextFit(page, "Sincerely,", {
+    x: 38,
+    top: 613,
+    width: 120,
+    font: regular,
+    size: 9.5,
+    minSize: 8.5,
+    color: COLORS.body,
+  });
+
+  /* ----------------------------------------------------------------------
+     SIGNATURE, VECTOR SEAL AND UDYAM QR
+  ---------------------------------------------------------------------- */
+
+  drawSignatureAndQr(page, fonts, signatureImage, qrImage);
+
+  /* ----------------------------------------------------------------------
+     FOOTER
+  ---------------------------------------------------------------------- */
+
+  drawFooter(page, fonts);
+
+  return {
+    pdfDoc,
+    referenceNumber,
+    verificationNumber,
+    displayDate,
+  };
+};
+
+/* ==========================================================================
+   PUBLIC SERVICE FUNCTION
+   The function name and return shape are retained for existing callers.
+========================================================================== */
+
 export const generateIndividualLorPdf = async ({
   record,
   issueDate = new Date(),
@@ -1059,170 +2023,14 @@ export const generateIndividualLorPdf = async ({
     throw new Error("The LOR record is missing required intern details.");
   }
 
-  const template = getIndividualLorTemplateByName(record.templateName);
-
-  if (!template) {
-    throw new Error(`Unknown individual LOR template: ${record.templateName}`);
-  }
-
-  /* ---------------------------------------------------------------------- */
-  /* LOAD TEMPLATE                                                          */
-  /* ---------------------------------------------------------------------- */
-
-  const sourceBytes = await fs.readFile(template.path);
-
-  const pdfDoc = await PDFDocument.load(sourceBytes);
-
-  if (pdfDoc.getPageCount() !== 1) {
-    throw new Error("The selected LOR template must contain exactly one page.");
-  }
-
-  const page = pdfDoc.getPage(0);
-
-  const pageWidth = page.getWidth();
-  const pageHeight = page.getHeight();
-
-  if (Math.abs(pageWidth - 595.32) > 2 || Math.abs(pageHeight - 841.92) > 2) {
-    throw new Error("The selected LOR template is not an A4 portrait PDF.");
-  }
-
-  /* ---------------------------------------------------------------------- */
-  /* LOAD FONTS AND RECORD INFORMATION                                      */
-  /* ---------------------------------------------------------------------- */
-
-  const { regular, bold } = await embedFonts(pdfDoc);
-
-  const referenceNumber = getReferenceNumber(record);
-
-  const displayDate = formatIssueDate(issueDate);
-
-  const recommendation = getRecommendationContent(details);
-
-  /* ---------------------------------------------------------------------- */
-  /* REFERENCE NUMBER                                                       */
-  /* ---------------------------------------------------------------------- */
-
-  drawTextAtTop(page, referenceNumber, {
-    x: 116,
-    top: 138,
-    width: 108,
-    font: regular,
-    size: 8.7,
-    color: COLORS.heading,
-    minimumSize: 7.5,
+  const { pdfDoc, referenceNumber } = await drawVectorLorPage({
+    record,
+    issueDate,
   });
-
-  /* ---------------------------------------------------------------------- */
-  /* ISSUE DATE                                                             */
-  /* ---------------------------------------------------------------------- */
-
-  drawTextAtTop(page, displayDate, {
-    x: 462,
-    top: 138,
-    width: 91,
-    font: regular,
-    size: 8.3,
-    color: COLORS.body,
-    minimumSize: 7.3,
-  });
-
-  /* ---------------------------------------------------------------------- */
-  /* PARAGRAPH 1                                                            */
-  /* ---------------------------------------------------------------------- */
-
-  drawWrappedText(page, recommendation.opening, {
-    x: 38,
-    top: 190,
-    width: 520,
-    font: regular,
-    size: 9.6,
-    lineHeight: 14.2,
-    maxLines: 3,
-  });
-
-  /* ---------------------------------------------------------------------- */
-  /* INTERN INFORMATION                                                     */
-  /* ---------------------------------------------------------------------- */
-
-  const infoFields = [
-    {
-      value: details.internId,
-      x: 43,
-      width: 118,
-      size: 8.7,
-    },
-    {
-      value: details.domain,
-      x: 183,
-      width: 118,
-      size: 8.5,
-    },
-    {
-      value: getInternshipPeriod(details),
-      x: 319,
-      width: 118,
-      size: 8.2,
-    },
-    {
-      value: getDuration(details),
-      x: 460,
-      width: 92,
-      size: 8.7,
-    },
-  ];
-
-  for (const field of infoFields) {
-    drawInfoField(page, field.value, {
-      x: field.x,
-      top: 286,
-      width: field.width,
-      font: bold,
-      size: field.size,
-      lineHeight: 10.5,
-    });
-  }
-
-  /* ---------------------------------------------------------------------- */
-  /* PARAGRAPH 2                                                            */
-  /* ---------------------------------------------------------------------- */
-
-  drawWrappedText(page, recommendation.contribution, {
-    x: 37,
-    top: 335,
-    width: 520,
-    font: regular,
-    size: 9.2,
-    lineHeight: 13.1,
-    maxLines: 3,
-  });
-
-  /*
-   * Do not redraw the fixed dedication paragraph.
-   * Do not redraw the Key Strengths & Contributions section.
-   *
-   * Both are already present in the selected PDF artwork.
-   */
-
-  /* ---------------------------------------------------------------------- */
-  /* PARAGRAPH 3                                                            */
-  /* ---------------------------------------------------------------------- */
-
-  drawWrappedText(page, recommendation.closing, {
-    x: 37,
-    top: 560,
-    width: 520,
-    font: regular,
-    size: 9.2,
-    lineHeight: 13.1,
-    maxLines: 3,
-  });
-
-  /* ---------------------------------------------------------------------- */
-  /* SAVE PDF                                                               */
-  /* ---------------------------------------------------------------------- */
 
   const pdfBytes = await pdfDoc.save({
     useObjectStreams: true,
+    addDefaultPage: false,
   });
 
   const fileName = `${referenceNumber}.pdf`;
@@ -1232,7 +2040,10 @@ export const generateIndividualLorPdf = async ({
     fileName,
     referenceNumber,
     issueDate,
-    templateName: template.fileName,
+    // Keep the selected template name as record metadata.
+    // The page itself is now generated from the vector master design.
+    templateName:
+      normalizePdfText(record.templateName) || "VELOOP_Vector_LOR_2026",
     internDetails: details,
   };
 };

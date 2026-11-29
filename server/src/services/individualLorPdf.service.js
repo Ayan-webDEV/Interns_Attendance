@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
+import { PDFDocument, rgb, StandardFonts, degrees } from "pdf-lib";
 
 import fontkit from "@pdf-lib/fontkit";
 
@@ -13,7 +13,7 @@ import fontkit from "@pdf-lib/fontkit";
 const currentFile = fileURLToPath(import.meta.url);
 const currentDirectory = path.dirname(currentFile);
 
-// individualLorPdf.service.js is in backend/src/services/
+// individualLorPdf.service.js is in server/src/services/
 const serverDirectory = path.resolve(currentDirectory, "../../");
 
 const fontDirectory = path.join(serverDirectory, "fonts");
@@ -49,7 +49,7 @@ const COLORS = {
 };
 
 /* ==========================================================================
-   FONT LOADING
+   ASSET LOADING
 ========================================================================== */
 
 const readRequiredAsset = async (filename, description) => {
@@ -57,31 +57,67 @@ const readRequiredAsset = async (filename, description) => {
 
   try {
     return await fs.readFile(fullPath);
-  } catch {
-    throw new Error(`${description} is missing. Expected file: ${fullPath}`);
+  } catch (error) {
+    throw new Error(
+      `${description} is missing. Expected file: ${fullPath}. ${error.message}`,
+    );
   }
+};
+
+/* ==========================================================================
+   FONT LOADING
+
+   Poppins is used whenever its subset contains the required characters.
+   DejaVu fallback fonts cover characters not included in those subsets.
+========================================================================== */
+
+const createFontFace = (primary, fallback) => {
+  const primaryCharacters = new Set(primary.getCharacterSet());
+
+  const supports = (text) =>
+    Array.from(String(text ?? "")).every((character) =>
+      primaryCharacters.has(character.codePointAt(0)),
+    );
+
+  return {
+    getFont: (text) => (supports(text) ? primary : fallback),
+
+    widthOfTextAtSize: (text, size) => {
+      const safeText = String(text ?? "");
+      const selectedFont = supports(safeText) ? primary : fallback;
+
+      return selectedFont.widthOfTextAtSize(safeText, size);
+    },
+  };
 };
 
 const embedFonts = async (pdfDoc) => {
   pdfDoc.registerFontkit(fontkit);
 
-  const [regularBytes, boldBytes] = await Promise.all([
+  const [
+    regularFallbackBytes,
+    boldFallbackBytes,
+    regularPoppinsBytes,
+    boldPoppinsBytes,
+  ] = await Promise.all([
     fs.readFile(path.join(fontDirectory, "Fallback-Regular.ttf")),
     fs.readFile(path.join(fontDirectory, "Fallback-Bold.ttf")),
+    fs.readFile(path.join(fontDirectory, "Poppins-Regular-Subset.ttf")),
+    fs.readFile(path.join(fontDirectory, "Poppins-Bold-Subset.ttf")),
   ]);
 
-  const [regular, bold] = await Promise.all([
-    pdfDoc.embedFont(regularBytes, { subset: true }),
-    pdfDoc.embedFont(boldBytes, { subset: true }),
-  ]);
-
-  // A built-in serif font for the main certificate heading.
-  const titleFont = await pdfDoc.embedFont(StandardFonts.TimesRomanBold);
+  const [regularFallback, boldFallback, regularPoppins, boldPoppins] =
+    await Promise.all([
+      pdfDoc.embedFont(regularFallbackBytes, { subset: true }),
+      pdfDoc.embedFont(boldFallbackBytes, { subset: true }),
+      pdfDoc.embedFont(regularPoppinsBytes, { subset: true }),
+      pdfDoc.embedFont(boldPoppinsBytes, { subset: true }),
+    ]);
 
   return {
-    regular,
-    bold,
-    titleFont,
+    regular: createFontFace(regularPoppins, regularFallback),
+    bold: createFontFace(boldPoppins, boldFallback),
+    titleFont: await pdfDoc.embedFont(StandardFonts.TimesRomanBold),
   };
 };
 
@@ -204,7 +240,8 @@ const getVerificationNumber = (record, referenceNumber) => {
 };
 
 /* ==========================================================================
-   PDF DRAWING HELPERS
+   BASIC PDF DRAWING HELPERS
+
    All vertical positions use top-based coordinates.
 ========================================================================== */
 
@@ -285,6 +322,120 @@ const drawPolylineTop = (page, points, color, thickness = 1) => {
   }
 };
 
+/* ==========================================================================
+   ROUNDED RECTANGLES
+
+   Used for:
+   - Reference number capsule
+   - Issue date capsule
+   - Information panel
+   - Yellow information pills
+   - Strengths panel
+   - QR border
+========================================================================== */
+
+const drawRoundedRectTop = (
+  page,
+  {
+    x,
+    top,
+    width,
+    height,
+    radius = 7,
+    color = COLORS.white,
+    borderColor,
+    borderWidth = 0,
+  },
+) => {
+  const r = Math.max(0, Math.min(radius, height / 2, width / 2));
+
+  if (color) {
+    // Middle horizontal fill.
+    page.drawRectangle({
+      x: x + r,
+      y: PAGE_HEIGHT - top - height,
+      width: Math.max(0, width - 2 * r),
+      height,
+      color,
+    });
+
+    // Middle vertical fill.
+    page.drawRectangle({
+      x,
+      y: PAGE_HEIGHT - top - height + r,
+      width,
+      height: Math.max(0, height - 2 * r),
+      color,
+    });
+
+    // Rounded ends.
+    page.drawCircle({
+      x: x + r,
+      y: PAGE_HEIGHT - top - height / 2,
+      size: r,
+      color,
+    });
+
+    page.drawCircle({
+      x: x + width - r,
+      y: PAGE_HEIGHT - top - height / 2,
+      size: r,
+      color,
+    });
+  }
+
+  if (!borderColor || borderWidth <= 0) return;
+
+  const points = [];
+
+  const arc = (cx, cy, from, to) => {
+    const steps = 10;
+
+    for (let index = 0; index <= steps; index += 1) {
+      const angle = ((from + ((to - from) * index) / steps) * Math.PI) / 180;
+
+      points.push({
+        x: cx + r * Math.cos(angle),
+        top: cy + r * Math.sin(angle),
+      });
+    }
+  };
+
+  points.push({ x: x + r, top });
+  points.push({ x: x + width - r, top });
+
+  arc(x + width - r, top + r, -90, 0);
+
+  points.push({
+    x: x + width,
+    top: top + height - r,
+  });
+
+  arc(x + width - r, top + height - r, 0, 90);
+
+  points.push({
+    x: x + r,
+    top: top + height,
+  });
+
+  arc(x + r, top + height - r, 90, 180);
+
+  points.push({
+    x,
+    top: top + r,
+  });
+
+  arc(x + r, top + r, 180, 270);
+
+  points.push(points[0]);
+
+  drawPolylineTop(page, points, borderColor, borderWidth);
+};
+
+/* ==========================================================================
+   WAVES AND DECORATIVE CURVES
+========================================================================== */
+
 const drawWave = (
   page,
   topFunction,
@@ -349,7 +500,10 @@ const fillFooterWave = (page, topFunction) => {
 };
 
 /* ==========================================================================
-   TEXT DRAWING HELPERS
+   TEXT FITTING
+
+   Text is measured before drawing.
+   If it cannot fit, an explicit error is thrown instead of clipping.
 ========================================================================== */
 
 const drawTextFit = (
@@ -396,16 +550,23 @@ const drawTextFit = (
     drawX = x + width - textWidth;
   }
 
+  const actualFont =
+    typeof font.getFont === "function" ? font.getFont(safeText) : font;
+
   page.drawText(safeText, {
     x: drawX,
     y: PAGE_HEIGHT - top - fittedSize,
     size: fittedSize,
-    font,
+    font: actualFont,
     color,
   });
 
   return fittedSize;
 };
+
+/* ==========================================================================
+   TEXT WRAPPING
+========================================================================== */
 
 const wrapText = (text, font, size, maxWidth) => {
   const words = normalizePdfText(text).split(" ").filter(Boolean);
@@ -424,16 +585,20 @@ const wrapText = (text, font, size, maxWidth) => {
     }
   }
 
-  if (current) lines.push(current);
+  if (current) {
+    lines.push(current);
+  }
 
   return lines;
 };
 
-/*
- * Draws rich text while preserving bold words inside paragraphs.
- * Every line is measured before it is painted. Text that cannot fit
- * generates a clear error instead of silently disappearing.
- */
+/* ==========================================================================
+   RICH PARAGRAPHS
+
+   Supports bold words inside normal text.
+   Automatically reduces font size within the configured range.
+   Rejects overflow instead of hiding text.
+========================================================================== */
 
 const drawRichParagraph = (
   page,
@@ -472,6 +637,7 @@ const drawRichParagraph = (
 
   const layoutLines = (fontSize) => {
     const lines = [];
+
     let currentLine = [];
     let currentWidth = 0;
 
@@ -507,6 +673,7 @@ const drawRichParagraph = (
 
   while (lines.length > maxLines && fittedSize > minSize) {
     fittedSize = Math.max(minSize, fittedSize - 0.2);
+
     lines = layoutLines(fittedSize);
   }
 
@@ -520,6 +687,25 @@ const drawRichParagraph = (
 
   const spaceWidth = regular.widthOfTextAtSize(" ", fittedSize);
 
+  // Verify each line before drawing it.
+  lines.forEach((line) => {
+    const measuredWidth = line.reduce(
+      (total, token, index) =>
+        total +
+        token.font.widthOfTextAtSize(token.text, fittedSize) +
+        (index < line.length - 1 ? spaceWidth : 0),
+      0,
+    );
+
+    if (measuredWidth > width + 0.1) {
+      throw new Error(
+        `A word in an LOR paragraph exceeds its text area: ` +
+          `"${line.map((token) => token.text).join(" ")}". ` +
+          "Increase the paragraph width or shorten the value.",
+      );
+    }
+  });
+
   lines.forEach((line, lineIndex) => {
     let currentX = x;
 
@@ -528,11 +714,16 @@ const drawRichParagraph = (
     for (let index = 0; index < line.length; index += 1) {
       const token = line[index];
 
+      const actualFont =
+        typeof token.font.getFont === "function"
+          ? token.font.getFont(token.text)
+          : token.font;
+
       page.drawText(token.text, {
         x: currentX,
         y: PAGE_HEIGHT - currentTop - fittedSize,
         size: fittedSize,
-        font: token.font,
+        font: actualFont,
         color,
       });
 
@@ -551,10 +742,11 @@ const drawRichParagraph = (
   };
 };
 
-/*
- * Intern detail cards support one or two lines.
- * Long values are reduced slightly before an error is thrown.
- */
+/* ==========================================================================
+   INFORMATION VALUE TEXT
+
+   Values are centered inside yellow capsules.
+========================================================================== */
 
 const drawInfoValue = (
   page,
@@ -564,6 +756,7 @@ const drawInfoValue = (
   const safeValue = normalizePdfText(value || "Not specified");
 
   let fittedSize = size;
+
   let lines = wrapText(safeValue, bold, fittedSize, width - 12);
 
   while (lines.length > maxLines && fittedSize > 6.5) {
@@ -652,7 +845,6 @@ const drawLaurelBranch = (page, centerX, top, direction = 1) => {
     const ratio = index / 7;
 
     const stemX = centerX + direction * ratio * 15;
-
     const stemTop = top + 33 - ratio * 30;
 
     const leafDirection = index % 2 === 0 ? -1 : 1;
@@ -678,6 +870,10 @@ const drawLaurelBranch = (page, centerX, top, direction = 1) => {
     );
   }
 };
+
+/* ==========================================================================
+   SMALL HEADER ICONS
+========================================================================== */
 
 const drawMiniCodeIcon = (page, x, top, bold) => {
   drawRectTop(page, {
@@ -709,7 +905,7 @@ const drawMiniLayersIcon = (page, x, top) => {
       { x: x + 10, top: top + 1 },
       { x: x + 21, top: top + 7 },
       { x: x + 10, top: top + 13 },
-      { x: x, top: top + 7 },
+      { x, top: top + 7 },
       { x: x + 10, top: top + 1 },
     ],
     COLORS.white,
@@ -758,12 +954,13 @@ const drawMiniPeopleIcon = (page, x, top) => {
 
 /* ==========================================================================
    HEADER
+
+   Navy background with curved gold lower boundary.
 ========================================================================== */
 
 const drawHeader = (page, fonts) => {
   const { regular, bold } = fonts;
 
-  // Navy header base.
   drawRectTop(page, {
     x: 0,
     top: 0,
@@ -772,10 +969,8 @@ const drawHeader = (page, fonts) => {
     color: COLORS.navyDark,
   });
 
-  // Fill the lower header area following the curved edge.
   fillHeaderWave(page, (t) => 84 - 27 * t + 7 * Math.sin(Math.PI * t));
 
-  // Two gold curves below the header.
   drawWave(
     page,
     (t) => 84 - 27 * t + 7 * Math.sin(Math.PI * t),
@@ -790,7 +985,7 @@ const drawHeader = (page, fonts) => {
     0.9,
   );
 
-  // Brand logo drawn as vector strokes.
+  // VELOOP V logo.
   drawBrandV(page, 31, 12, 32);
 
   drawTextFit(page, "VELOOP REWARDS", {
@@ -816,8 +1011,7 @@ const drawHeader = (page, fonts) => {
   // Header divider.
   drawLineTop(page, 267, 12, 267, 45, COLORS.white, 0.8);
 
-  // Feature 1: Internship Program.
-  // drawMiniCodeIcon(page, 286, 17);
+  // Internship Program.
   drawMiniCodeIcon(page, 286, 17, bold);
 
   drawTextFit(page, "Internship", {
@@ -840,7 +1034,7 @@ const drawHeader = (page, fonts) => {
     color: COLORS.white,
   });
 
-  // Feature 2: Product Development.
+  // Product Development.
   drawMiniLayersIcon(page, 397, 17);
 
   drawTextFit(page, "Product", {
@@ -863,7 +1057,7 @@ const drawHeader = (page, fonts) => {
     color: COLORS.white,
   });
 
-  // Feature 3: Talent Acceleration.
+  // Talent Acceleration.
   drawMiniPeopleIcon(page, 500, 17);
 
   drawTextFit(page, "Talent", {
@@ -889,6 +1083,12 @@ const drawHeader = (page, fonts) => {
 
 /* ==========================================================================
    TITLE AND DOCUMENT METADATA
+
+   The visual reference uses exactly two pills:
+   1. LOR Reference Number
+   2. Issue Date
+
+   Verification number remains in the record and download workflow.
 ========================================================================== */
 
 const drawTitleAndMetadata = (
@@ -900,14 +1100,13 @@ const drawTitleAndMetadata = (
 ) => {
   const { regular, bold, titleFont } = fonts;
 
-  // Gold laurel branches.
-  drawLaurelBranch(page, 79, 86, -1);
-  drawLaurelBranch(page, 516, 86, 1);
+  drawLaurelBranch(page, 112, 86, -1);
+  drawLaurelBranch(page, 483, 86, 1);
 
   drawTextFit(page, "LETTER OF RECOMMENDATION", {
-    x: 88,
+    x: 92,
     top: 78,
-    width: 420,
+    width: 411,
     font: titleFont,
     size: 23,
     minSize: 19,
@@ -916,54 +1115,124 @@ const drawTitleAndMetadata = (
   });
 
   // Decorative stars and separator lines.
-  drawLineTop(page, 193, 122, 266, 122, COLORS.gold, 0.9);
-  drawLineTop(page, 329, 122, 402, 122, COLORS.gold, 0.9);
+  drawLineTop(page, 194, 122, 267, 122, COLORS.gold, 0.9);
 
-  drawStar(page, 280, 122, 5);
-  drawStar(page, 297, 122, 7);
-  drawStar(page, 314, 122, 5);
+  drawLineTop(page, 328, 122, 401, 122, COLORS.gold, 0.9);
 
-  // Metadata capsules.
-  const metadata = [
-    {
-      x: 36,
-      width: 174,
-      text: `LOR Ref. No.: ${referenceNumber}`,
-    },
-    {
-      x: 220,
-      width: 174,
-      text: `Verification No.: ${verificationNumber}`,
-    },
-    {
-      x: 404,
-      width: 155,
-      text: `Issue Date: ${issueDate}`,
-    },
-  ];
+  drawStar(page, 280, 122, 5.2);
+  drawStar(page, 297, 122, 7.2);
+  drawStar(page, 314, 122, 5.2);
 
-  for (const item of metadata) {
-    drawRectTop(page, {
-      x: item.x,
-      top: 136,
-      width: item.width,
-      height: 22,
-      color: COLORS.white,
-      borderColor: COLORS.gold,
-      borderWidth: 0.9,
-    });
+  const leftX = 37;
+  const pillTop = 136;
+  const pillHeight = 22;
+  const pillWidth = 191;
+  const rightX = 367;
 
-    drawTextFit(page, item.text, {
-      x: item.x + 5,
-      top: 142,
-      width: item.width - 10,
-      font: bold,
-      size: 7.4,
-      minSize: 6.1,
-      color: COLORS.heading,
-      align: "center",
-    });
-  }
+  // Reference number capsule.
+  drawRoundedRectTop(page, {
+    x: leftX,
+    top: pillTop,
+    width: pillWidth,
+    height: pillHeight,
+    radius: 11,
+    color: COLORS.white,
+    borderColor: COLORS.gold,
+    borderWidth: 0.9,
+  });
+
+  drawTextFit(page, "LOR Ref. No.:", {
+    x: leftX + 11,
+    top: pillTop + 6,
+    width: 62,
+    font: bold,
+    size: 8.1,
+    minSize: 7.3,
+    color: COLORS.heading,
+  });
+
+  drawTextFit(page, referenceNumber, {
+    x: leftX + 76,
+    top: pillTop + 6,
+    width: 108,
+    font: regular,
+    size: 8.1,
+    minSize: 7,
+    color: COLORS.body,
+  });
+
+  // Issue date capsule.
+  drawRoundedRectTop(page, {
+    x: rightX,
+    top: pillTop,
+    width: pillWidth,
+    height: pillHeight,
+    radius: 11,
+    color: COLORS.white,
+    borderColor: COLORS.gold,
+    borderWidth: 0.9,
+  });
+
+  // Small calendar icon.
+  drawRectTop(page, {
+    x: rightX + 13,
+    top: pillTop + 5,
+    width: 12,
+    height: 12,
+    color: COLORS.white,
+    borderColor: COLORS.navy,
+    borderWidth: 1.1,
+  });
+
+  drawLineTop(
+    page,
+    rightX + 13,
+    pillTop + 9,
+    rightX + 25,
+    pillTop + 9,
+    COLORS.navy,
+    0.9,
+  );
+
+  drawLineTop(
+    page,
+    rightX + 16,
+    pillTop + 3,
+    rightX + 16,
+    pillTop + 7,
+    COLORS.navy,
+    1.1,
+  );
+
+  drawLineTop(
+    page,
+    rightX + 22,
+    pillTop + 3,
+    rightX + 22,
+    pillTop + 7,
+    COLORS.navy,
+    1.1,
+  );
+
+  drawTextFit(page, "Issue Date:", {
+    x: rightX + 32,
+    top: pillTop + 6,
+    width: 56,
+    font: bold,
+    size: 8.1,
+    minSize: 7.3,
+    color: COLORS.heading,
+  });
+
+  drawTextFit(page, issueDate, {
+    x: rightX + 91,
+    top: pillTop + 6,
+    width: 91,
+    font: regular,
+    size: 8.1,
+    minSize: 7,
+    color: COLORS.body,
+  });
 };
 
 /* ==========================================================================
@@ -1115,22 +1384,26 @@ const drawClockIcon = (page, centerX, top) => {
 
 /* ==========================================================================
    INTERN INFORMATION PANEL
+
+   Four columns:
+   Intern ID | Domain | Internship Period | Duration
 ========================================================================== */
 
 const drawInformationPanel = (page, fonts, details) => {
   const { regular, bold } = fonts;
 
   const panelX = 27;
-  const panelTop = 228;
+  const panelTop = 233;
   const panelWidth = 541;
-  const panelHeight = 91;
+  const panelHeight = 93;
   const columnWidth = panelWidth / 4;
 
-  drawRectTop(page, {
+  drawRoundedRectTop(page, {
     x: panelX,
     top: panelTop,
     width: panelWidth,
     height: panelHeight,
+    radius: 10,
     color: rgb(252 / 255, 253 / 255, 255 / 255),
     borderColor: COLORS.border,
     borderWidth: 0.85,
@@ -1153,7 +1426,7 @@ const drawInformationPanel = (page, fonts, details) => {
       label: "Internship Period",
       value: getInternshipPeriod(details),
       icon: drawCalendarIcon,
-      size: 7.9,
+      size: 7.8,
     },
     {
       label: "Duration",
@@ -1165,15 +1438,16 @@ const drawInformationPanel = (page, fonts, details) => {
 
   fields.forEach((field, index) => {
     const columnX = panelX + index * columnWidth;
+
     const centerX = columnX + columnWidth / 2;
 
     if (index > 0) {
       drawLineTop(
         page,
         columnX,
-        panelTop + 15,
+        panelTop + 17,
         columnX,
-        panelTop + 77,
+        panelTop + 81,
         COLORS.border,
         0.75,
       );
@@ -1183,7 +1457,7 @@ const drawInformationPanel = (page, fonts, details) => {
 
     drawTextFit(page, field.label, {
       x: columnX + 5,
-      top: panelTop + 38,
+      top: panelTop + 39,
       width: columnWidth - 10,
       font: bold,
       size: 8.3,
@@ -1192,32 +1466,49 @@ const drawInformationPanel = (page, fonts, details) => {
       align: "center",
     });
 
-    drawRectTop(page, {
+    drawRoundedRectTop(page, {
       x: columnX + 8,
-      top: panelTop + 57,
+      top: panelTop + 54,
       width: columnWidth - 16,
-      height: 26,
+      height: 27,
+      radius: 7,
       color: COLORS.goldPill,
     });
 
-    let value = field.value;
-
-    // The period gets a natural two-line break for the A4 card.
+    // Keep start date and end date on separate balanced lines.
     if (index === 2) {
-      const parts = String(value || "").split(" - ");
+      const periodParts = String(field.value || "Not specified").split(" - ");
 
-      if (
-        parts.length === 2 &&
-        parts[0] !== "Not specified" &&
-        parts[1] !== "Not specified"
-      ) {
-        value = `${parts[0]} - ${parts[1]}`;
+      if (periodParts.length === 2) {
+        drawTextFit(page, periodParts[0], {
+          x: columnX + 13,
+          top: panelTop + 58,
+          width: columnWidth - 26,
+          font: bold,
+          size: 7.7,
+          minSize: 6.6,
+          color: COLORS.heading,
+          align: "center",
+        });
+
+        drawTextFit(page, periodParts[1], {
+          x: columnX + 13,
+          top: panelTop + 68,
+          width: columnWidth - 26,
+          font: bold,
+          size: 7.7,
+          minSize: 6.6,
+          color: COLORS.heading,
+          align: "center",
+        });
+
+        return;
       }
     }
 
-    drawInfoValue(page, value, {
+    drawInfoValue(page, field.value, {
       x: columnX + 8,
-      top: panelTop + 57,
+      top: panelTop + 54,
       width: columnWidth - 16,
       regular,
       bold,
@@ -1260,43 +1551,88 @@ const drawCheckMark = (page, centerX, centerTop) => {
   );
 };
 
+const drawStrengthsBarsIcon = (page, x, top) => {
+  // Three rising outlined bars and a baseline.
+  drawLineTop(page, x, top + 20, x + 22, top + 20, COLORS.white, 1.1);
+
+  const bars = [
+    { x: x + 2, top: top + 12, height: 8 },
+    { x: x + 9, top: top + 7, height: 13 },
+    { x: x + 16, top: top + 1, height: 19 },
+  ];
+
+  bars.forEach((bar) => {
+    drawLineTop(
+      page,
+      bar.x,
+      bar.top,
+      bar.x,
+      bar.top + bar.height,
+      COLORS.white,
+      1.1,
+    );
+
+    drawLineTop(
+      page,
+      bar.x + 4,
+      bar.top,
+      bar.x + 4,
+      bar.top + bar.height,
+      COLORS.white,
+      1.1,
+    );
+
+    drawLineTop(page, bar.x, bar.top, bar.x + 4, bar.top, COLORS.white, 1.1);
+  });
+};
+
+/* ==========================================================================
+   STRENGTHS AND CONTRIBUTIONS
+
+   Rounded gold frame, navy title tab and five gold checkmarks.
+========================================================================== */
+
 const drawStrengthsPanel = (page, fonts) => {
   const { regular, bold } = fonts;
 
   const panelX = 27;
-  const panelTop = 423;
+  const panelTop = 445;
   const panelWidth = 541;
   const panelHeight = 105;
 
-  drawRectTop(page, {
+  drawRoundedRectTop(page, {
     x: panelX,
     top: panelTop,
     width: panelWidth,
     height: panelHeight,
+    radius: 9,
     color: COLORS.white,
     borderColor: COLORS.gold,
     borderWidth: 0.85,
   });
 
   // Navy title tab.
-  drawRectTop(page, {
+  drawRoundedRectTop(page, {
     x: 27,
-    top: 411,
-    width: 232,
-    height: 29,
+    top: 433,
+    width: 235,
+    height: 30,
+    radius: 9,
     color: COLORS.navy,
   });
 
-  drawLineTop(page, 27, 411, 259, 411, COLORS.gold, 1.5);
+  drawLineTop(page, 34, 433, 255, 433, COLORS.gold, 1.25);
 
-  drawLineTop(page, 254, 411, 263, 440, COLORS.gold, 3);
+  drawLineTop(page, 255, 433, 265, 463, COLORS.gold, 3);
+
+  drawStrengthsBarsIcon(page, 47, 438);
 
   drawTextFit(page, "Key Strengths & Contributions", {
-    x: 48,
-    top: 420,
-    width: 200,
+    x: 74,
+    top: 442,
+    width: 174,
     font: bold,
-    size: 10.6,
+    size: 10.4,
     minSize: 9,
     color: COLORS.white,
   });
@@ -1304,30 +1640,30 @@ const drawStrengthsPanel = (page, fonts) => {
   const strengths = [
     {
       label: "Technical Skills:",
-      text: "Applied and strengthened domain-specific skills through practical development work.",
+      text: " Applied and strengthened domain-specific skills through practical development work.",
     },
     {
       label: "Problem Solving:",
-      text: "Approached tasks with logical thinking and effective solutions.",
+      text: " Approached tasks with logical thinking and effective solutions.",
     },
     {
       label: "Collaboration:",
-      text: "Worked well with the team and maintained clear communication.",
+      text: " Worked well with the team and maintained clear communication.",
     },
     {
       label: "Work Ethic:",
-      text: "Consistent, punctual, and committed to assigned responsibilities.",
+      text: " Consistent, punctual, and committed to assigned responsibilities.",
     },
     {
       label: "Learning Mindset:",
-      text: "Showed a strong intent to learn, take feedback, and improve continuously.",
+      text: " Showed a strong intent to learn, take feedback, and improve continuously.",
     },
   ];
 
   strengths.forEach((item, index) => {
-    const rowTop = 451 + index * 14;
+    const rowTop = 468 + index * 14.8;
 
-    drawCheckMark(page, 49, rowTop + 4);
+    drawCheckMark(page, 52, rowTop + 4.4);
 
     drawRichParagraph(
       page,
@@ -1342,13 +1678,13 @@ const drawStrengthsPanel = (page, fonts) => {
         },
       ],
       {
-        x: 63,
+        x: 66,
         top: rowTop,
-        width: 493,
+        width: 488,
         regular,
         bold,
         size: 8.1,
-        minSize: 7.4,
+        minSize: 7.25,
         lineHeight: 10,
         maxLines: 1,
       },
@@ -1357,97 +1693,168 @@ const drawStrengthsPanel = (page, fonts) => {
 };
 
 /* ==========================================================================
-   SEAL - RECREATED AS VECTOR GRAPHICS
+   CIRCULAR SEAL TEXT
+
+   Draws individual glyphs around the circumference.
+   This avoids the original fixed-width "VELOOP REWARDS" overflow.
+========================================================================== */
+
+const drawTextOnArc = (
+  page,
+  text,
+  { centerX, centerTop, radius, font, size, upper = true, color = COLORS.navy },
+) => {
+  const characters = Array.from(normalizePdfText(text));
+
+  const widths = characters.map((character) =>
+    font.widthOfTextAtSize(character, size),
+  );
+
+  const totalWidth = widths.reduce((sum, width) => sum + width, 0);
+
+  const angularSpan = totalWidth / radius;
+
+  const centerAngle = upper ? Math.PI / 2 : -Math.PI / 2;
+
+  const startAngle = upper
+    ? centerAngle + angularSpan / 2
+    : centerAngle - angularSpan / 2;
+
+  const centerY = PAGE_HEIGHT - centerTop;
+
+  let consumedWidth = 0;
+
+  characters.forEach((character, index) => {
+    const characterWidth = widths[index];
+
+    const angle = upper
+      ? startAngle - (consumedWidth + characterWidth / 2) / radius
+      : startAngle + (consumedWidth + characterWidth / 2) / radius;
+
+    const pointX = centerX + radius * Math.cos(angle);
+
+    const pointY = centerY + radius * Math.sin(angle);
+
+    const rotation = upper
+      ? (angle * 180) / Math.PI - 90
+      : (angle * 180) / Math.PI + 90;
+
+    const rotationRadians = (rotation * Math.PI) / 180;
+
+    const actualFont =
+      typeof font.getFont === "function" ? font.getFont(character) : font;
+
+    page.drawText(character, {
+      x: pointX - (characterWidth / 2) * Math.cos(rotationRadians),
+
+      y: pointY - (characterWidth / 2) * Math.sin(rotationRadians),
+
+      size,
+      font: actualFont,
+      color,
+      rotate: degrees(rotation),
+    });
+
+    consumedWidth += characterWidth;
+  });
+};
+
+/* ==========================================================================
+   OFFICIAL COMPANY SEAL
+
+   Double circular border, curved company name, V monogram,
+   laurel branches and curved official-seal label.
 ========================================================================== */
 
 const drawOfficialSeal = (page, fonts) => {
-  const { regular, bold } = fonts;
+  const { bold } = fonts;
 
-  const centerX = 298;
-  const centerTop = 681;
+  const centerX = 263;
+  const centerTop = 700;
 
+  // Outer ring.
   drawCircleTop(page, {
     x: centerX,
     top: centerTop,
-    radius: 39,
+    radius: 46,
     color: COLORS.white,
     borderColor: COLORS.navy,
-    borderWidth: 1.3,
+    borderWidth: 1.35,
   });
 
+  // Middle ring.
   drawCircleTop(page, {
     x: centerX,
     top: centerTop,
-    radius: 33,
+    radius: 41,
     color: COLORS.white,
     borderColor: COLORS.navy,
     borderWidth: 0.7,
   });
 
-  // drawTextFit(page, "VELOOP REWARDS", {
-  //   x: centerX - 30,
-  //   top: 652,
-  //   width: 60,
-  //   font: bold,
-  //   size: 7.1,
-  //   minSize: 6.2,
-  //   color: COLORS.navy,
-  //   align: "center",
-  // });
-  drawTextFit(page, "VELOOP REWARDS", {
-    x: centerX - 37,
-    top: 652,
-    width: 74,
-    font: bold,
-    size: 7.1,
-    minSize: 6.2,
-    color: COLORS.navy,
-    align: "center",
+  // Inner ring.
+  drawCircleTop(page, {
+    x: centerX,
+    top: centerTop,
+    radius: 30,
+    color: COLORS.white,
+    borderColor: COLORS.navy,
+    borderWidth: 0.6,
   });
 
-  // Central V monogram.
-  drawBrandV(page, centerX - 17, 666, 34, COLORS.navy);
-
-  // Side laurel-like detail.
-  drawLaurelBranch(page, centerX - 22, 676, -1);
-  drawLaurelBranch(page, centerX + 22, 676, 1);
-
-  drawTextFit(page, "OFFICIAL SEAL", {
-    x: centerX - 31,
-    top: 706,
-    width: 62,
+  // Company name across upper circumference.
+  drawTextOnArc(page, "VELOOP REWARDS", {
+    centerX,
+    centerTop,
+    radius: 38,
     font: bold,
-    size: 7,
-    minSize: 6,
-    color: COLORS.navy,
-    align: "center",
+    size: 6.7,
+    upper: true,
+  });
+
+  // Central V.
+  drawBrandV(page, centerX - 19, 681, 38, COLORS.navy);
+
+  // Decorative laurel branches.
+  drawLaurelBranch(page, centerX - 27, 694, -1);
+
+  drawLaurelBranch(page, centerX + 27, 694, 1);
+
+  // Official Seal text across lower circumference.
+  drawTextOnArc(page, "OFFICIAL SEAL", {
+    centerX,
+    centerTop,
+    radius: 38,
+    font: bold,
+    size: 6.5,
+    upper: false,
   });
 };
 
 /* ==========================================================================
-   SIGNATURE AND QR AREA
+   SIGNATURE, SEAL AND UDYAM QR AREA
 ========================================================================== */
 
 const drawSignatureAndQr = (page, fonts, signatureImage, qrImage) => {
   const { regular, bold } = fonts;
 
-  // ---------------------------
-  // SIGNATURE
-  // ---------------------------
+  /* ----------------------------------------------------------------------
+     LEFT COLUMN: CEO SIGNATURE
+  ---------------------------------------------------------------------- */
 
   page.drawImage(signatureImage, {
-    x: 39,
-    y: PAGE_HEIGHT - 640 - 37,
-    width: 133,
-    height: 37,
+    x: 43,
+    y: PAGE_HEIGHT - 653 - 38,
+    width: 128,
+    height: 38,
   });
 
-  drawLineTop(page, 37, 681, 174, 681, COLORS.gold, 1.1);
+  drawLineTop(page, 36, 699, 174, 699, COLORS.gold, 1.1);
 
   drawTextFit(page, "Ayan Alam", {
-    x: 38,
-    top: 690,
-    width: 135,
+    x: 36,
+    top: 706,
+    width: 138,
     font: bold,
     size: 12,
     minSize: 10,
@@ -1455,9 +1862,9 @@ const drawSignatureAndQr = (page, fonts, signatureImage, qrImage) => {
   });
 
   drawTextFit(page, "Chief Executive Officer", {
-    x: 38,
-    top: 706,
-    width: 140,
+    x: 36,
+    top: 723,
+    width: 145,
     font: regular,
     size: 9.1,
     minSize: 8,
@@ -1465,52 +1872,61 @@ const drawSignatureAndQr = (page, fonts, signatureImage, qrImage) => {
   });
 
   drawTextFit(page, "VELOOP Rewards", {
-    x: 38,
-    top: 720,
-    width: 140,
+    x: 36,
+    top: 738,
+    width: 145,
     font: regular,
     size: 9.1,
     minSize: 8,
     color: COLORS.body,
   });
 
-  // ---------------------------
-  // VELoop VECTOR SEAL
-  // ---------------------------
+  /* ----------------------------------------------------------------------
+     DIVIDERS
+  ---------------------------------------------------------------------- */
+
+  drawLineTop(page, 191, 658, 191, 744, COLORS.border, 0.8);
+
+  drawLineTop(page, 335, 658, 335, 744, COLORS.border, 0.8);
+
+  /* ----------------------------------------------------------------------
+     CENTER COLUMN: OFFICIAL SEAL
+  ---------------------------------------------------------------------- */
 
   drawOfficialSeal(page, fonts);
 
-  // ---------------------------
-  // UDYAM QR CODE
-  // ---------------------------
+  /* ----------------------------------------------------------------------
+     RIGHT COLUMN: UDYAM QR
+  ---------------------------------------------------------------------- */
 
-  const qrBoxX = 395;
-  const qrBoxTop = 642;
-  const qrBoxSize = 69;
+  const qrBoxX = 361;
+  const qrBoxTop = 658;
+  const qrBoxSize = 78;
 
-  drawRectTop(page, {
+  drawRoundedRectTop(page, {
     x: qrBoxX,
     top: qrBoxTop,
     width: qrBoxSize,
     height: qrBoxSize,
+    radius: 7,
     color: COLORS.white,
     borderColor: COLORS.gold,
-    borderWidth: 1.1,
+    borderWidth: 1.15,
   });
 
   page.drawImage(qrImage, {
-    x: qrBoxX + 5,
-    y: PAGE_HEIGHT - qrBoxTop - 64,
-    width: 59,
-    height: 59,
+    x: qrBoxX + 6,
+    y: PAGE_HEIGHT - qrBoxTop - 66,
+    width: 66,
+    height: 66,
   });
 
   drawTextFit(page, "Udyam Registration", {
-    x: 471,
-    top: 647,
-    width: 116,
+    x: 451,
+    top: 666,
+    width: 135,
     font: bold,
-    size: 8.5,
+    size: 8.7,
     minSize: 7.5,
     color: COLORS.heading,
   });
@@ -1523,14 +1939,14 @@ const drawSignatureAndQr = (page, fonts, signatureImage, qrImage) => {
       },
     ],
     {
-      x: 471,
-      top: 664,
-      width: 116,
+      x: 451,
+      top: 684,
+      width: 135,
       regular,
       bold,
-      size: 7.7,
+      size: 7.8,
       minSize: 7,
-      lineHeight: 10,
+      lineHeight: 10.2,
       maxLines: 4,
     },
   );
@@ -1538,6 +1954,8 @@ const drawSignatureAndQr = (page, fonts, signatureImage, qrImage) => {
 
 /* ==========================================================================
    FOOTER
+
+   Navy curved background, gold border, policy URL and LinkedIn URL.
 ========================================================================== */
 
 const drawFooter = (page, fonts) => {
@@ -1546,34 +1964,34 @@ const drawFooter = (page, fonts) => {
   // Navy footer base.
   drawRectTop(page, {
     x: 0,
-    top: 780,
+    top: 790,
     width: PAGE_WIDTH,
-    height: PAGE_HEIGHT - 780,
+    height: PAGE_HEIGHT - 790,
     color: COLORS.navyDark,
   });
 
-  // Fill the footer following its curved upper edge.
-  fillFooterWave(page, (t) => 753 + 27 * t - 5 * Math.sin(Math.PI * t));
+  // Fill the curved footer.
+  fillFooterWave(page, (t) => 762 + 25 * t - 5 * Math.sin(Math.PI * t));
 
-  // Curved gold upper edge.
+  // Gold upper border.
   drawWave(
     page,
-    (t) => 753 + 27 * t - 5 * Math.sin(Math.PI * t),
+    (t) => 762 + 25 * t - 5 * Math.sin(Math.PI * t),
     COLORS.gold,
     4.5,
   );
 
   drawWave(
     page,
-    (t) => 757 + 27 * t - 5 * Math.sin(Math.PI * t),
+    (t) => 766 + 25 * t - 5 * Math.sin(Math.PI * t),
     COLORS.goldLight,
     1,
   );
 
-  // Company policy area.
+  // Company Policy icon.
   drawCircleTop(page, {
     x: 39,
-    top: 807,
+    top: 813,
     radius: 8,
     color: COLORS.navy,
     borderColor: COLORS.white,
@@ -1582,7 +2000,7 @@ const drawFooter = (page, fonts) => {
 
   drawTextFit(page, "↗", {
     x: 33,
-    top: 801,
+    top: 807,
     width: 12,
     font: bold,
     size: 9,
@@ -1591,9 +2009,10 @@ const drawFooter = (page, fonts) => {
     align: "center",
   });
 
+  // Company Policy text.
   drawTextFit(page, "Company Policy:", {
     x: 57,
-    top: 798,
+    top: 804,
     width: 115,
     font: bold,
     size: 8.5,
@@ -1603,7 +2022,7 @@ const drawFooter = (page, fonts) => {
 
   drawTextFit(page, "https://veloopconsultancy.com/policies/", {
     x: 57,
-    top: 815,
+    top: 821,
     width: 195,
     font: regular,
     size: 7.1,
@@ -1611,13 +2030,13 @@ const drawFooter = (page, fonts) => {
     color: COLORS.white,
   });
 
-  // Footer divider.
-  drawLineTop(page, 273, 795, 273, 829, COLORS.goldLight, 0.8);
+  // Vertical gold separator.
+  drawLineTop(page, 273, 801, 273, 835, COLORS.goldLight, 0.8);
 
   // LinkedIn icon.
   drawRectTop(page, {
     x: 294,
-    top: 800,
+    top: 806,
     width: 19,
     height: 19,
     color: COLORS.white,
@@ -1625,7 +2044,7 @@ const drawFooter = (page, fonts) => {
 
   drawTextFit(page, "in", {
     x: 296,
-    top: 804,
+    top: 810,
     width: 15,
     font: bold,
     size: 9,
@@ -1636,7 +2055,7 @@ const drawFooter = (page, fonts) => {
 
   drawTextFit(page, "Official LinkedIn:", {
     x: 321,
-    top: 798,
+    top: 804,
     width: 125,
     font: bold,
     size: 8.5,
@@ -1646,7 +2065,7 @@ const drawFooter = (page, fonts) => {
 
   drawTextFit(page, "https://www.linkedin.com/company/veloop-rewards/", {
     x: 321,
-    top: 815,
+    top: 821,
     width: 255,
     font: regular,
     size: 7,
@@ -1657,10 +2076,12 @@ const drawFooter = (page, fonts) => {
 
 /* ==========================================================================
    SUBTLE BACKGROUND DECORATION
+
+   Very light blue waves on the lower-right side.
+   These are drawn before content, so text and QR stay clear.
 ========================================================================== */
 
 const drawBackgroundDetails = (page) => {
-  // Fine pale-blue waves on the lower right, matching the reference artwork.
   for (let index = 0; index < 5; index += 1) {
     const baseTop = 690 + index * 11;
 
@@ -1675,7 +2096,7 @@ const drawBackgroundDetails = (page) => {
     );
   }
 
-  // Very subtle top-right lines.
+  // Subtle top-right decorative lines.
   for (let index = 0; index < 3; index += 1) {
     drawLineTop(
       page,
@@ -1699,8 +2120,11 @@ const drawVectorLorPage = async ({ record, issueDate }) => {
   const pdfDoc = await PDFDocument.create();
 
   pdfDoc.setTitle("VELOOP Rewards - Letter of Recommendation");
+
   pdfDoc.setAuthor("VELOOP Rewards");
+
   pdfDoc.setSubject("Official Letter of Recommendation");
+
   pdfDoc.setCreator("VELOOP Rewards LOR Generator");
 
   pdfDoc.setProducer("VELOOP Rewards Vector PDF Generator");
@@ -1709,7 +2133,7 @@ const drawVectorLorPage = async ({ record, issueDate }) => {
 
   const fonts = await embedFonts(pdfDoc);
 
-  // These two are the only raster assets used in the new template.
+  // Existing original assets from your ZIP.
   const [qrBytes, signatureBytes] = await Promise.all([
     readRequiredAsset("udyam-qr.png", "Udyam QR code"),
     readRequiredAsset("ceo-signature.jpeg", "CEO signature"),
@@ -1732,7 +2156,7 @@ const drawVectorLorPage = async ({ record, issueDate }) => {
   } catch {
     throw new Error(
       "The CEO signature file is not a valid JPEG image. " +
-        "Use the original ceo-signature.jpg asset.",
+        "Use the original ceo-signature.jpeg asset.",
     );
   }
 
@@ -1751,7 +2175,10 @@ const drawVectorLorPage = async ({ record, issueDate }) => {
     );
   }
 
-  // White page background.
+  /* ----------------------------------------------------------------------
+     PAGE BACKGROUND
+  ---------------------------------------------------------------------- */
+
   drawRectTop(page, {
     x: 0,
     top: 0,
@@ -1760,11 +2187,17 @@ const drawVectorLorPage = async ({ record, issueDate }) => {
     color: COLORS.white,
   });
 
-  // Decorative details behind body content.
   drawBackgroundDetails(page);
 
-  // Header and title.
+  /* ----------------------------------------------------------------------
+     HEADER
+  ---------------------------------------------------------------------- */
+
   drawHeader(page, fonts);
+
+  /* ----------------------------------------------------------------------
+     TITLE AND METADATA
+  ---------------------------------------------------------------------- */
 
   drawTitleAndMetadata(
     page,
@@ -1792,7 +2225,9 @@ const drawVectorLorPage = async ({ record, issueDate }) => {
 
   /* ----------------------------------------------------------------------
      OPENING PARAGRAPH
-     Dynamic: name
+
+     Dynamic field:
+     - Intern name
   ---------------------------------------------------------------------- */
 
   drawRichParagraph(
@@ -1829,15 +2264,24 @@ const drawVectorLorPage = async ({ record, issueDate }) => {
   );
 
   /* ----------------------------------------------------------------------
-     FOUR-COLUMN INTERN INFORMATION PANEL
-     Dynamic: ID, domain, dates and duration
+     INTERN INFORMATION PANEL
+
+     Dynamic fields:
+     - Intern ID
+     - Domain
+     - Internship start date
+     - Internship end date
+     - Duration
   ---------------------------------------------------------------------- */
 
   drawInformationPanel(page, fonts, details);
 
   /* ----------------------------------------------------------------------
      CONTRIBUTION PARAGRAPH
-     Dynamic: intern name and domain
+
+     Dynamic fields:
+     - Intern name
+     - Domain
   ---------------------------------------------------------------------- */
 
   drawRichParagraph(
@@ -1866,7 +2310,7 @@ const drawVectorLorPage = async ({ record, issueDate }) => {
     ],
     {
       x: 38,
-      top: 327,
+      top: 335,
       width: 520,
       regular,
       bold,
@@ -1878,8 +2322,7 @@ const drawVectorLorPage = async ({ record, issueDate }) => {
   );
 
   /* ----------------------------------------------------------------------
-     DEDICATION / PROFESSIONALISM PARAGRAPH
-     Fixed text from the supplied reference design
+     DEDICATION AND PROFESSIONALISM PARAGRAPH
   ---------------------------------------------------------------------- */
 
   drawRichParagraph(
@@ -1896,7 +2339,7 @@ const drawVectorLorPage = async ({ record, issueDate }) => {
     ],
     {
       x: 38,
-      top: 369,
+      top: 380,
       width: 520,
       regular,
       bold,
@@ -1908,15 +2351,16 @@ const drawVectorLorPage = async ({ record, issueDate }) => {
   );
 
   /* ----------------------------------------------------------------------
-     KEY STRENGTHS & CONTRIBUTIONS
-     All five descriptions are actual PDF text.
+     KEY STRENGTHS AND CONTRIBUTIONS
   ---------------------------------------------------------------------- */
 
   drawStrengthsPanel(page, fonts);
 
   /* ----------------------------------------------------------------------
-     RECOMMENDATION / CLOSING PARAGRAPH
-     Dynamic: intern name
+     FINAL RECOMMENDATION
+
+     Dynamic field:
+     - Intern name
   ---------------------------------------------------------------------- */
 
   drawRichParagraph(
@@ -1940,7 +2384,7 @@ const drawVectorLorPage = async ({ record, issueDate }) => {
     ],
     {
       x: 38,
-      top: 541,
+      top: 560,
       width: 520,
       regular,
       bold,
@@ -1953,7 +2397,6 @@ const drawVectorLorPage = async ({ record, issueDate }) => {
 
   /* ----------------------------------------------------------------------
      FINAL WISH
-     Fixed text
   ---------------------------------------------------------------------- */
 
   drawTextFit(
@@ -1961,7 +2404,7 @@ const drawVectorLorPage = async ({ record, issueDate }) => {
     "We wish them continued success in their academic and professional journey ahead.",
     {
       x: 38,
-      top: 584,
+      top: 606,
       width: 520,
       font: regular,
       size: 9.1,
@@ -1976,7 +2419,7 @@ const drawVectorLorPage = async ({ record, issueDate }) => {
 
   drawTextFit(page, "Sincerely,", {
     x: 38,
-    top: 613,
+    top: 636,
     width: 120,
     font: regular,
     size: 9.5,
@@ -2006,7 +2449,14 @@ const drawVectorLorPage = async ({ record, issueDate }) => {
 
 /* ==========================================================================
    PUBLIC SERVICE FUNCTION
-   The function name and return shape are retained for existing callers.
+
+   IMPORTANT:
+   The exported function name and input structure match your existing
+   lorPublic.service.js caller.
+
+   Existing signature:
+   generateIndividualLorPdf({ record, issueDate })
+
 ========================================================================== */
 
 export const generateIndividualLorPdf = async ({
@@ -2023,10 +2473,11 @@ export const generateIndividualLorPdf = async ({
     throw new Error("The LOR record is missing required intern details.");
   }
 
-  const { pdfDoc, referenceNumber } = await drawVectorLorPage({
-    record,
-    issueDate,
-  });
+  const { pdfDoc, referenceNumber, verificationNumber } =
+    await drawVectorLorPage({
+      record,
+      issueDate,
+    });
 
   const pdfBytes = await pdfDoc.save({
     useObjectStreams: true,
@@ -2039,11 +2490,13 @@ export const generateIndividualLorPdf = async ({
     pdfBytes: Buffer.from(pdfBytes),
     fileName,
     referenceNumber,
+    verificationNumber,
     issueDate,
-    // Keep the selected template name as record metadata.
-    // The page itself is now generated from the vector master design.
+
+    // Keep existing template metadata compatibility.
     templateName:
       normalizePdfText(record.templateName) || "VELOOP_Vector_LOR_2026",
+
     internDetails: details,
   };
 };
