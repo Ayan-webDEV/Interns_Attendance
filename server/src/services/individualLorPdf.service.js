@@ -54,7 +54,7 @@ const C = {
 };
 
 const REQUIRED_ASSETS = {
-  logo: "logo-transparent.png",
+  logo: "logo.jpeg",
   signature: "ceo-signature-transparent.png",
   seal: "company-seal.png",
   qr: "udyam-qr-trimmed.png",
@@ -78,9 +78,7 @@ const readRequired = async (filePath, label) => {
   try {
     return await fs.readFile(filePath);
   } catch (error) {
-    throw new Error(
-      `${label} is missing: ${filePath}. ${error.message}`,
-    );
+    throw new Error(`${label} is missing: ${filePath}. ${error.message}`);
   }
 };
 
@@ -110,7 +108,9 @@ const formatDate = (value) => {
 
 const formatIssueDate = (value) => {
   const parts = formatDateParts(value);
-  return parts ? `${parts.day} ${parts.month} ${parts.year}` : "Date unavailable";
+  return parts
+    ? `${parts.day} ${parts.month} ${parts.year}`
+    : "Date unavailable";
 };
 
 const getReferenceNumber = (record) => {
@@ -120,7 +120,9 @@ const getReferenceNumber = (record) => {
   const year = normalize(record.referenceYear);
   const suffix = normalize(record.referenceSuffix);
   if (!year || !suffix) {
-    throw new Error("The LOR record is missing referenceYear or referenceSuffix.");
+    throw new Error(
+      "The LOR record is missing referenceYear or referenceSuffix.",
+    );
   }
   return `VLR-LOR-${year}-${suffix}`;
 };
@@ -133,7 +135,8 @@ const getVerificationNumber = (record, referenceNumber) => {
 };
 
 const getDuration = (details) => {
-  const value = details.internshipDuration ?? details.duration ?? "Not specified";
+  const value =
+    details.internshipDuration ?? details.duration ?? "Not specified";
   if (value && typeof value === "object") {
     const amount = value.amount ?? value.value;
     const unit = value.unit ?? value.type;
@@ -235,16 +238,7 @@ const drawImagePx = (page, image, x, y, width, height) => {
 const drawTextPx = (
   page,
   text,
-  {
-    x,
-    y,
-    width,
-    font,
-    size,
-    minSize = 6.5,
-    color = C.text,
-    align = "left",
-  },
+  { x, y, width, font, size, minSize = 6.5, color = C.text, align = "left" },
 ) => {
   const safe = normalize(text);
   if (!safe) return 0;
@@ -301,7 +295,17 @@ const wrapPlain = (text, font, size, maxWidthPt) => {
 const drawPlainParagraph = (
   page,
   text,
-  { x, y, width, font, size, minSize = 7.8, lineHeight = 14, maxLines = 3, color = C.text },
+  {
+    x,
+    y,
+    width,
+    font,
+    size,
+    minSize = 7.8,
+    lineHeight = 14,
+    maxLines = 3,
+    color = C.text,
+  },
 ) => {
   let fitted = size;
   let lines = wrapPlain(text, font, fitted, X(width));
@@ -334,7 +338,18 @@ const drawPlainParagraph = (
 const drawRichParagraph = (
   page,
   runs,
-  { x, y, width, regular, bold, size = 10, minSize = 7.8, lineHeight = 14, maxLines = 3, color = C.text },
+  {
+    x,
+    y,
+    width,
+    regular,
+    bold,
+    size = 10,
+    minSize = 7.8,
+    lineHeight = 14,
+    maxLines = 3,
+    color = C.text,
+  },
 ) => {
   const tokens = [];
   for (const run of runs) {
@@ -413,8 +428,11 @@ const iconPerson = (page, cx, cy) => {
 
 const iconLayers = (page, cx, cy) => {
   const p = [
-    [cx, cy - 15], [cx + 17, cy - 5], [cx, cy + 5],
-    [cx - 17, cy - 5], [cx, cy - 15],
+    [cx, cy - 15],
+    [cx + 17, cy - 5],
+    [cx, cy + 5],
+    [cx - 17, cy - 5],
+    [cx, cy - 15],
   ];
   for (let i = 0; i < p.length - 1; i++) {
     drawLinePx(page, p[i][0], p[i][1], p[i + 1][0], p[i + 1][1], C.navy, 1.5);
@@ -426,13 +444,20 @@ const iconLayers = (page, cx, cy) => {
 };
 
 const iconCalendar = (page, cx, cy) => {
-  drawRectPx(page, cx - 11, cy - 10, 22, 21, { border: C.navy, borderWidth: 1.5 });
+  drawRectPx(page, cx - 11, cy - 10, 22, 21, {
+    border: C.navy,
+    borderWidth: 1.5,
+  });
   drawLinePx(page, cx - 11, cy - 2, cx + 11, cy - 2, C.navy, 1.3);
   drawLinePx(page, cx - 5, cy - 16, cx - 5, cy - 8, C.navy, 1.6);
   drawLinePx(page, cx + 5, cy - 16, cx + 5, cy - 8, C.navy, 1.6);
   for (const dx of [-5, 4]) {
     for (const dy of [3, 8]) {
-      drawCirclePx(page, cx + dx, cy + dy, 1.2, { fill: C.gold, border: C.gold, borderWidth: 0.2 });
+      drawCirclePx(page, cx + dx, cy + dy, 1.2, {
+        fill: C.gold,
+        border: C.gold,
+        borderWidth: 0.2,
+      });
     }
   }
 };
@@ -446,8 +471,14 @@ const iconClock = (page, cx, cy) => {
 const iconCode = (page, x, y, fonts) => {
   drawRectPx(page, x, y, 35, 26, { border: C.white, borderWidth: 0.8 });
   drawTextPx(page, "</>", {
-    x: x + 4, y: y + 6, width: 27, font: fonts.bold,
-    size: 7, minSize: 6, color: C.white, align: "center",
+    x: x + 4,
+    y: y + 6,
+    width: 27,
+    font: fonts.bold,
+    size: 7,
+    minSize: 6,
+    color: C.white,
+    align: "center",
   });
 };
 
@@ -476,15 +507,31 @@ const iconPeople = (page, x, y) => {
 
 const iconStrengthBars = (page, x, y) => {
   drawLinePx(page, x, y + 20, x + 29, y + 20, C.white, 1.1);
-  for (const [bx, by, height] of [[1, 12, 8], [11, 7, 13], [21, 1, 19]]) {
+  for (const [bx, by, height] of [
+    [1, 12, 8],
+    [11, 7, 13],
+    [21, 1, 19],
+  ]) {
     drawLinePx(page, x + bx, y + by, x + bx, y + by + height, C.white, 1.1);
-    drawLinePx(page, x + bx + 5, y + by, x + bx + 5, y + by + height, C.white, 1.1);
+    drawLinePx(
+      page,
+      x + bx + 5,
+      y + by,
+      x + bx + 5,
+      y + by + height,
+      C.white,
+      1.1,
+    );
     drawLinePx(page, x + bx, y + by, x + bx + 5, y + by, C.white, 1.1);
   }
 };
 
 const iconCheck = (page, cx, cy) => {
-  drawCirclePx(page, cx, cy, 10, { fill: C.gold, border: C.gold, borderWidth: 0.3 });
+  drawCirclePx(page, cx, cy, 10, {
+    fill: C.gold,
+    border: C.gold,
+    borderWidth: 0.3,
+  });
   drawLinePx(page, cx - 4, cy, cx - 1, cy + 3, C.white, 1.4);
   drawLinePx(page, cx - 1, cy + 3, cx + 5, cy - 4, C.white, 1.4);
 };
@@ -504,26 +551,84 @@ const drawHeader = (page, fonts, images) => {
   drawImagePx(page, images.logo, 50, 24, 50, 47);
 
   drawTextPx(page, "VELOOP REWARDS", {
-    x: 116, y: 19, width: 305, font: fonts.bold,
-    size: 17.2, minSize: 14.5, color: C.white,
+    x: 116,
+    y: 19,
+    width: 305,
+    font: fonts.bold,
+    size: 17.2,
+    minSize: 14.5,
+    color: C.white,
   });
   drawTextPx(page, "Learn. Build. Contribute. Grow.", {
-    x: 118, y: 57, width: 300, font: fonts.regular,
-    size: 8.1, minSize: 7.2, color: C.white,
+    x: 118,
+    y: 57,
+    width: 300,
+    font: fonts.regular,
+    size: 8.1,
+    minSize: 7.2,
+    color: C.white,
   });
 
   drawLinePx(page, 470, 25, 470, 68, rgb(0.9, 0.93, 0.98), 0.8);
   iconCode(page, 526, 34, fonts);
-  drawTextPx(page, "Internship", { x: 572, y: 27, width: 77, font: fonts.regular, size: 8, minSize: 7, color: C.white });
-  drawTextPx(page, "Program", { x: 572, y: 47, width: 77, font: fonts.regular, size: 8, minSize: 7, color: C.white });
+  drawTextPx(page, "Internship", {
+    x: 572,
+    y: 27,
+    width: 77,
+    font: fonts.regular,
+    size: 8,
+    minSize: 7,
+    color: C.white,
+  });
+  drawTextPx(page, "Program", {
+    x: 572,
+    y: 47,
+    width: 77,
+    font: fonts.regular,
+    size: 8,
+    minSize: 7,
+    color: C.white,
+  });
 
   iconHeaderLayers(page, 672, 28);
-  drawTextPx(page, "Product", { x: 720, y: 27, width: 80, font: fonts.regular, size: 8, minSize: 7, color: C.white });
-  drawTextPx(page, "Development", { x: 720, y: 47, width: 95, font: fonts.regular, size: 8, minSize: 7, color: C.white });
+  drawTextPx(page, "Product", {
+    x: 720,
+    y: 27,
+    width: 80,
+    font: fonts.regular,
+    size: 8,
+    minSize: 7,
+    color: C.white,
+  });
+  drawTextPx(page, "Development", {
+    x: 720,
+    y: 47,
+    width: 95,
+    font: fonts.regular,
+    size: 8,
+    minSize: 7,
+    color: C.white,
+  });
 
   iconPeople(page, 839, 30);
-  drawTextPx(page, "Talent", { x: 887, y: 27, width: 80, font: fonts.regular, size: 8, minSize: 7, color: C.white });
-  drawTextPx(page, "Acceleration", { x: 887, y: 47, width: 97, font: fonts.regular, size: 8, minSize: 7, color: C.white });
+  drawTextPx(page, "Talent", {
+    x: 887,
+    y: 27,
+    width: 80,
+    font: fonts.regular,
+    size: 8,
+    minSize: 7,
+    color: C.white,
+  });
+  drawTextPx(page, "Acceleration", {
+    x: 887,
+    y: 47,
+    width: 97,
+    font: fonts.regular,
+    size: 8,
+    minSize: 7,
+    color: C.white,
+  });
 };
 
 const drawTitleAndMetadata = (page, fonts, referenceNumber, issueDate) => {
@@ -540,22 +645,42 @@ const drawTitleAndMetadata = (page, fonts, referenceNumber, issueDate) => {
   });
 
   drawTextPx(page, "LOR Ref. No.:", {
-    x: 87, y: 242, width: 107, font: fonts.bold,
-    size: 8.5, minSize: 7.6, color: C.navy,
+    x: 87,
+    y: 242,
+    width: 107,
+    font: fonts.bold,
+    size: 8.5,
+    minSize: 7.6,
+    color: C.navy,
   });
   drawTextPx(page, referenceNumber, {
-    x: 204, y: 242, width: 181, font: fonts.regular,
-    size: 8.4, minSize: 7.2, color: C.text,
+    x: 204,
+    y: 242,
+    width: 181,
+    font: fonts.regular,
+    size: 8.4,
+    minSize: 7.2,
+    color: C.text,
   });
 
   iconCalendarPill(page, 662, 235);
   drawTextPx(page, "Issue Date:", {
-    x: 696, y: 242, width: 91, font: fonts.bold,
-    size: 8.4, minSize: 7.4, color: C.navy,
+    x: 696,
+    y: 242,
+    width: 91,
+    font: fonts.bold,
+    size: 8.4,
+    minSize: 7.4,
+    color: C.navy,
   });
   drawTextPx(page, issueDate, {
-    x: 791, y: 242, width: 162, font: fonts.regular,
-    size: 8.4, minSize: 7.2, color: C.text,
+    x: 791,
+    y: 242,
+    width: 162,
+    font: fonts.regular,
+    size: 8.4,
+    minSize: 7.2,
+    color: C.text,
   });
 };
 
@@ -587,46 +712,91 @@ const drawInformationPanel = (page, fonts, details) => {
 
   // The original Base_v1.pdf already contains the four gold capsules.
   drawTextPx(page, details.internId, {
-    x: 74, y: 508, width: 199, font: fonts.bold,
-    size: 9.2, minSize: 7, color: C.navy, align: "center",
+    x: 74,
+    y: 508,
+    width: 199,
+    font: fonts.bold,
+    size: 9.2,
+    minSize: 7,
+    color: C.navy,
+    align: "center",
   });
 
   const domainLines = wrapPlain(details.domain, fonts.bold, 9, X(192));
   if (domainLines.length > 2) {
-    throw new Error(`Domain is too long for the information panel: ${normalize(details.domain)}`);
+    throw new Error(
+      `Domain is too long for the information panel: ${normalize(details.domain)}`,
+    );
   }
   if (domainLines.length === 1) {
     drawTextPx(page, domainLines[0], {
-      x: 318, y: 508, width: 192, font: fonts.bold,
-      size: 9, minSize: 7, color: C.navy, align: "center",
+      x: 318,
+      y: 508,
+      width: 192,
+      font: fonts.bold,
+      size: 9,
+      minSize: 7,
+      color: C.navy,
+      align: "center",
     });
   } else {
     drawTextPx(page, domainLines[0], {
-      x: 318, y: 498, width: 192, font: fonts.bold,
-      size: 9, minSize: 7, color: C.navy, align: "center",
+      x: 318,
+      y: 498,
+      width: 192,
+      font: fonts.bold,
+      size: 9,
+      minSize: 7,
+      color: C.navy,
+      align: "center",
     });
     drawTextPx(page, domainLines[1], {
-      x: 318, y: 519, width: 192, font: fonts.bold,
-      size: 9, minSize: 7, color: C.navy, align: "center",
+      x: 318,
+      y: 519,
+      width: 192,
+      font: fonts.bold,
+      size: 9,
+      minSize: 7,
+      color: C.navy,
+      align: "center",
     });
   }
 
   const period = getInternshipPeriod(details);
-  const periodStart = period.start === "Not specified" ? period.start : `${period.start} -`;
+  const periodStart =
+    period.start === "Not specified" ? period.start : `${period.start} -`;
   drawTextPx(page, periodStart, {
-    x: 550, y: 498, width: 208, font: fonts.bold,
-    size: 8.2, minSize: 6.5, color: C.navy, align: "center",
+    x: 550,
+    y: 498,
+    width: 208,
+    font: fonts.bold,
+    size: 8.2,
+    minSize: 6.5,
+    color: C.navy,
+    align: "center",
   });
   if (period.end !== "Not specified") {
     drawTextPx(page, period.end, {
-      x: 550, y: 519, width: 208, font: fonts.bold,
-      size: 8.2, minSize: 6.5, color: C.navy, align: "center",
+      x: 550,
+      y: 519,
+      width: 208,
+      font: fonts.bold,
+      size: 8.2,
+      minSize: 6.5,
+      color: C.navy,
+      align: "center",
     });
   }
 
   drawTextPx(page, getDuration(details), {
-    x: 799, y: 508, width: 163, font: fonts.bold,
-    size: 9.2, minSize: 7, color: C.navy, align: "center",
+    x: 799,
+    y: 508,
+    width: 163,
+    font: fonts.bold,
+    size: 9.2,
+    minSize: 7,
+    color: C.navy,
+    align: "center",
   });
 };
 
@@ -637,38 +807,62 @@ const drawInformationPanel = (page, fonts, details) => {
 const drawStrengths = (page, fonts) => {
   // The navy title tab and gold frame are part of Base_v1.pdf.
   drawTextPx(page, "Key Strengths & Contributions", {
-    x: 116, y: 770, width: 340, font: fonts.bold,
-    size: 10.4, minSize: 9.8, color: C.white,
+    x: 116,
+    y: 770,
+    width: 340,
+    font: fonts.bold,
+    size: 10.4,
+    minSize: 9.8,
+    color: C.white,
   });
 
   iconStrengthBars(page, 74, 764);
 
   const items = [
-    ["Technical Skills:", "Applied and strengthened domain-specific skills through practical development work."],
-    ["Problem Solving:", "Approached tasks with logical thinking and effective solutions."],
-    ["Collaboration:", "Worked well with the team and maintained clear communication."],
-    ["Work Ethic:", "Consistent, punctual, and committed to assigned responsibilities."],
-    ["Learning Mindset:", "Showed a strong intent to learn, take feedback, and improve continuously."],
+    [
+      "Technical Skills:",
+      "Applied and strengthened domain-specific skills through practical development work.",
+    ],
+    [
+      "Problem Solving:",
+      "Approached tasks with logical thinking and effective solutions.",
+    ],
+    [
+      "Collaboration:",
+      "Worked well with the team and maintained clear communication.",
+    ],
+    [
+      "Work Ethic:",
+      "Consistent, punctual, and committed to assigned responsibilities.",
+    ],
+    [
+      "Learning Mindset:",
+      "Showed a strong intent to learn, take feedback, and improve continuously.",
+    ],
   ];
 
   items.forEach(([label, body], index) => {
     const top = 815 + index * 29;
     iconCheck(page, 88, top + 5);
-    drawRichParagraph(page, [
-      { text: label, bold: true },
-      { text: ` ${body}`, bold: false },
-    ], {
-      x: 113,
-      y: top,
-      width: 835,
-      regular: fonts.regular,
-      bold: fonts.bold,
-      size: 8.9,
-      minSize: 8.0,
-      lineHeight: 11,
-      maxLines: 1,
-      color: C.text,
-    });
+    drawRichParagraph(
+      page,
+      [
+        { text: label, bold: true },
+        { text: ` ${body}`, bold: false },
+      ],
+      {
+        x: 113,
+        y: top,
+        width: 835,
+        regular: fonts.regular,
+        bold: fonts.bold,
+        size: 8.9,
+        minSize: 8.0,
+        lineHeight: 11,
+        maxLines: 1,
+        color: C.text,
+      },
+    );
   });
 };
 
@@ -682,16 +876,31 @@ const drawSignatureAndAssets = (page, fonts, images) => {
 
   drawLinePx(page, 62, 1234, 300, 1234, C.gold, 1.2);
   drawTextPx(page, "Ayan Alam", {
-    x: 63, y: 1245, width: 240, font: fonts.bold,
-    size: 12.3, minSize: 11, color: C.navy,
+    x: 63,
+    y: 1245,
+    width: 240,
+    font: fonts.bold,
+    size: 12.3,
+    minSize: 11,
+    color: C.navy,
   });
   drawTextPx(page, "Chief Executive Officer", {
-    x: 63, y: 1274, width: 245, font: fonts.regular,
-    size: 10.4, minSize: 9.5, color: C.text,
+    x: 63,
+    y: 1274,
+    width: 245,
+    font: fonts.regular,
+    size: 10.4,
+    minSize: 9.5,
+    color: C.text,
   });
   drawTextPx(page, "VELOOP Rewards", {
-    x: 63, y: 1302, width: 245, font: fonts.regular,
-    size: 10.4, minSize: 9.5, color: C.text,
+    x: 63,
+    y: 1302,
+    width: 245,
+    font: fonts.regular,
+    size: 10.4,
+    minSize: 9.5,
+    color: C.text,
   });
 
   // Thin dividers separate the three identity columns.
@@ -710,15 +919,27 @@ const drawSignatureAndAssets = (page, fonts, images) => {
   drawImagePx(page, images.qr, 632, 1175, 113, 113);
 
   drawTextPx(page, "Udyam Registration", {
-    x: 779, y: 1181, width: 240, font: fonts.bold,
-    size: 10.9, minSize: 9.8, color: C.navy,
+    x: 779,
+    y: 1181,
+    width: 240,
+    font: fonts.bold,
+    size: 10.9,
+    minSize: 9.8,
+    color: C.navy,
   });
-  drawPlainParagraph(page,
+  drawPlainParagraph(
+    page,
     "Scan the QR code to view our Udyam (MSME) Registration details.",
     {
-      x: 780, y: 1213, width: 230, font: fonts.regular,
-      size: 9.3, minSize: 8.2, lineHeight: 13,
-      maxLines: 3, color: C.text,
+      x: 780,
+      y: 1213,
+      width: 230,
+      font: fonts.regular,
+      size: 9.3,
+      minSize: 8.2,
+      lineHeight: 13,
+      maxLines: 3,
+      color: C.text,
     },
   );
 };
@@ -732,20 +953,40 @@ const drawSignatureAndAssets = (page, fonts, images) => {
 
 const drawFooterText = (page, fonts) => {
   drawTextPx(page, "Company Policy:", {
-    x: 121, y: 1405, width: 230, font: fonts.bold,
-    size: 8.4, minSize: 7.6, color: C.white,
+    x: 121,
+    y: 1405,
+    width: 230,
+    font: fonts.bold,
+    size: 8.4,
+    minSize: 7.6,
+    color: C.white,
   });
   drawTextPx(page, "https://veloopconsultancy.com/policies/", {
-    x: 121, y: 1430, width: 340, font: fonts.regular,
-    size: 7.8, minSize: 6.8, color: C.white,
+    x: 121,
+    y: 1430,
+    width: 340,
+    font: fonts.regular,
+    size: 7.8,
+    minSize: 6.8,
+    color: C.white,
   });
   drawTextPx(page, "Official LinkedIn:", {
-    x: 578, y: 1405, width: 230, font: fonts.bold,
-    size: 8.4, minSize: 7.6, color: C.white,
+    x: 578,
+    y: 1405,
+    width: 230,
+    font: fonts.bold,
+    size: 8.4,
+    minSize: 7.6,
+    color: C.white,
   });
   drawTextPx(page, "https://www.linkedin.com/company/veloop-rewards/", {
-    x: 578, y: 1430, width: 440, font: fonts.regular,
-    size: 7.3, minSize: 6.5, color: C.white,
+    x: 578,
+    y: 1430,
+    width: 440,
+    font: fonts.regular,
+    size: 7.3,
+    minSize: 6.5,
+    color: C.white,
   });
 };
 
@@ -754,18 +995,26 @@ const drawFooterText = (page, fonts) => {
 ========================================================================== */
 
 const buildIndividualLorPdf = async ({ record, issueDate }) => {
-  const masterBytes = await readRequired(TEMPLATE_PATH, "Base_v1.pdf master template");
+  const masterBytes = await readRequired(
+    TEMPLATE_PATH,
+    "Base_v1.pdf master template",
+  );
   const pdfDoc = await PDFDocument.load(masterBytes);
 
   const pages = pdfDoc.getPages();
   if (pages.length !== 1) {
-    throw new Error(`Base_v1.pdf must contain exactly one page. Found ${pages.length}.`);
+    throw new Error(
+      `Base_v1.pdf must contain exactly one page. Found ${pages.length}.`,
+    );
   }
 
   const page = pages[0];
   const actualWidth = page.getWidth();
   const actualHeight = page.getHeight();
-  if (Math.abs(actualWidth - PAGE_WIDTH) > 1 || Math.abs(actualHeight - PAGE_HEIGHT) > 1) {
+  if (
+    Math.abs(actualWidth - PAGE_WIDTH) > 1 ||
+    Math.abs(actualHeight - PAGE_HEIGHT) > 1
+  ) {
     throw new Error(
       `Base_v1.pdf must be A4 portrait. Found ${actualWidth.toFixed(2)} x ${actualHeight.toFixed(2)} pt.`,
     );
@@ -773,16 +1022,19 @@ const buildIndividualLorPdf = async ({ record, issueDate }) => {
 
   const details = record?.internDetails;
   if (!details?.name || !details?.internId || !details?.domain) {
-    throw new Error("The LOR record is missing intern name, intern ID, or domain.");
+    throw new Error(
+      "The LOR record is missing intern name, intern ID, or domain.",
+    );
   }
 
-  const [fonts, logoBytes, signatureBytes, sealBytes, qrBytes] = await Promise.all([
-    embedFonts(pdfDoc),
-    readAsset(REQUIRED_ASSETS.logo, "Transparent VELOOP logo"),
-    readAsset(REQUIRED_ASSETS.signature, "Transparent CEO signature"),
-    readAsset(REQUIRED_ASSETS.seal, "Original VELOOP company seal"),
-    readAsset(REQUIRED_ASSETS.qr, "Trimmed Udyam QR code"),
-  ]);
+  const [fonts, logoBytes, signatureBytes, sealBytes, qrBytes] =
+    await Promise.all([
+      embedFonts(pdfDoc),
+      readAsset(REQUIRED_ASSETS.logo, "Transparent VELOOP logo"),
+      readAsset(REQUIRED_ASSETS.signature, "Transparent CEO signature"),
+      readAsset(REQUIRED_ASSETS.seal, "Original VELOOP company seal"),
+      readAsset(REQUIRED_ASSETS.qr, "Trimmed Udyam QR code"),
+    ]);
 
   const [logo, signature, seal, qr] = await Promise.all([
     pdfDoc.embedPng(logoBytes),
@@ -795,7 +1047,9 @@ const buildIndividualLorPdf = async ({ record, issueDate }) => {
   const verificationNumber = getVerificationNumber(record, referenceNumber);
   const displayIssueDate = formatIssueDate(issueDate);
 
-  pdfDoc.setTitle(`VELOOP Rewards - Letter of Recommendation - ${normalize(details.name)}`);
+  pdfDoc.setTitle(
+    `VELOOP Rewards - Letter of Recommendation - ${normalize(details.name)}`,
+  );
   pdfDoc.setAuthor("VELOOP Rewards");
   pdfDoc.setSubject("Official Letter of Recommendation");
   pdfDoc.setCreator("VELOOP Rewards Individual LOR Generator");
@@ -807,60 +1061,134 @@ const buildIndividualLorPdf = async ({ record, issueDate }) => {
   drawTitleAndMetadata(page, fonts, referenceNumber, displayIssueDate);
 
   drawTextPx(page, "To Whom It May Concern,", {
-    x: 66, y: 295, width: 500, font: fonts.bold,
-    size: 12, minSize: 11, color: C.navy,
+    x: 66,
+    y: 295,
+    width: 500,
+    font: fonts.bold,
+    size: 12,
+    minSize: 11,
+    color: C.navy,
   });
 
-  drawRichParagraph(page, [
-    { text: "This is to sincerely recommend Mr./Ms. ", bold: false },
-    { text: normalize(details.name), bold: true },
-    { text: " for their commendable performance and valuable contribution during their internship with ", bold: false },
-    { text: "VELOOP Rewards.", bold: true },
-  ], {
-    x: 66, y: 329, width: 920, regular: fonts.regular, bold: fonts.bold,
-    size: 10.3, minSize: 9.0, lineHeight: 14.2, maxLines: 2,
-  });
+  drawRichParagraph(
+    page,
+    [
+      { text: "This is to sincerely recommend Mr./Ms. ", bold: false },
+      { text: normalize(details.name), bold: true },
+      {
+        text: " for their commendable performance and valuable contribution during their internship with ",
+        bold: false,
+      },
+      { text: "VELOOP Rewards.", bold: true },
+    ],
+    {
+      x: 66,
+      y: 329,
+      width: 920,
+      regular: fonts.regular,
+      bold: fonts.bold,
+      size: 10.3,
+      minSize: 9.0,
+      lineHeight: 14.2,
+      maxLines: 2,
+    },
+  );
 
   drawInformationPanel(page, fonts, details);
 
-  drawRichParagraph(page, [
-    { text: "During the internship, ", bold: false },
-    { text: normalize(details.name), bold: true },
-    { text: " actively worked on assigned tasks and projects in the domain of ", bold: false },
-    { text: normalize(details.domain), bold: true },
-    { text: ", demonstrating a strong understanding of relevant concepts, a problem-solving mindset, and the ability to apply their knowledge in practical scenarios.", bold: false },
-  ], {
-    x: 65, y: 579, width: 925, regular: fonts.regular, bold: fonts.bold,
-    size: 10.15, minSize: 8.9, lineHeight: 14.4, maxLines: 3,
-  });
+  drawRichParagraph(
+    page,
+    [
+      { text: "During the internship, ", bold: false },
+      { text: normalize(details.name), bold: true },
+      {
+        text: " actively worked on assigned tasks and projects in the domain of ",
+        bold: false,
+      },
+      { text: normalize(details.domain), bold: true },
+      {
+        text: ", demonstrating a strong understanding of relevant concepts, a problem-solving mindset, and the ability to apply their knowledge in practical scenarios.",
+        bold: false,
+      },
+    ],
+    {
+      x: 65,
+      y: 579,
+      width: 925,
+      regular: fonts.regular,
+      bold: fonts.bold,
+      size: 10.15,
+      minSize: 8.9,
+      lineHeight: 14.4,
+      maxLines: 3,
+    },
+  );
 
-  drawPlainParagraph(page,
+  drawPlainParagraph(
+    page,
     "They consistently showed dedication, responsibility, and professionalism throughout the internship. Their contributions to project development, task execution, and team collaboration reflected good technical skills, initiative, and a continuous willingness to learn and improve.",
     {
-      x: 65, y: 661, width: 925, font: fonts.regular,
-      size: 10.15, minSize: 8.9, lineHeight: 14.4, maxLines: 3,
+      x: 65,
+      y: 661,
+      width: 925,
+      font: fonts.regular,
+      size: 10.15,
+      minSize: 8.9,
+      lineHeight: 14.4,
+      maxLines: 3,
     },
   );
 
   drawStrengths(page, fonts);
 
-  drawRichParagraph(page, [
-    { text: "Based on their overall performance and contribution, I confidently recommend ", bold: false },
-    { text: normalize(details.name), bold: true },
-    { text: " for future opportunities in roles aligned with their skills and interests. I am assured that they will be a valuable asset to any team or organization they choose to work with.", bold: false },
-  ], {
-    x: 65, y: 995, width: 925, regular: fonts.regular, bold: fonts.bold,
-    size: 10.05, minSize: 8.8, lineHeight: 14.4, maxLines: 3,
-  });
+  drawRichParagraph(
+    page,
+    [
+      {
+        text: "Based on their overall performance and contribution, I confidently recommend ",
+        bold: false,
+      },
+      { text: normalize(details.name), bold: true },
+      {
+        text: " for future opportunities in roles aligned with their skills and interests. I am assured that they will be a valuable asset to any team or organization they choose to work with.",
+        bold: false,
+      },
+    ],
+    {
+      x: 65,
+      y: 995,
+      width: 925,
+      regular: fonts.regular,
+      bold: fonts.bold,
+      size: 10.05,
+      minSize: 8.8,
+      lineHeight: 14.4,
+      maxLines: 3,
+    },
+  );
 
-  drawTextPx(page, "We wish them continued success in their academic and professional journey ahead.", {
-    x: 65, y: 1073, width: 925, font: fonts.regular,
-    size: 9.9, minSize: 8.8, color: C.text,
-  });
+  drawTextPx(
+    page,
+    "We wish them continued success in their academic and professional journey ahead.",
+    {
+      x: 65,
+      y: 1073,
+      width: 925,
+      font: fonts.regular,
+      size: 9.9,
+      minSize: 8.8,
+      color: C.text,
+    },
+  );
 
   drawTextPx(page, "Sincerely,", {
-    x: 65, y: 1127, width: 180, font: fonts.regular,
-    size: 10.1, minSize: 9, color: C.text,
+    x: 65,
+    y: 1127,
+    width: 180,
+    font: fonts.regular,
+    size: 10.1,
+    minSize: 9,
+    color: C.text,
   });
 
   drawSignatureAndAssets(page, fonts, images);
@@ -887,7 +1215,8 @@ export const generateIndividualLorPdf = async ({
   record,
   issueDate = new Date(),
 }) => {
-  if (!record) throw new Error("An LOR record is required to generate the PDF.");
+  if (!record)
+    throw new Error("An LOR record is required to generate the PDF.");
 
   const result = await buildIndividualLorPdf({ record, issueDate });
   const details = record.internDetails;
