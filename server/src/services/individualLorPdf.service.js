@@ -1036,10 +1036,16 @@ const buildIndividualLorPdf = async ({ record, issueDate }) => {
       readAsset(REQUIRED_ASSETS.qr, "Trimmed Udyam QR code"),
     ]);
 
+  // const [logo, signature, seal, qr] = await Promise.all([
+  //   pdfDoc.embedPng(logoBytes),
+  //   pdfDoc.embedPng(signatureBytes),
+  //   pdfDoc.embedPng(sealBytes),
+  //   pdfDoc.embedPng(qrBytes),
+  // ]);
   const [logo, signature, seal, qr] = await Promise.all([
-    pdfDoc.embedPng(logoBytes),
-    pdfDoc.embedPng(signatureBytes),
-    pdfDoc.embedPng(sealBytes),
+    pdfDoc.embedJpg(logoBytes),
+    pdfDoc.embedJpg(signatureBytes),
+    pdfDoc.embedJpg(sealBytes),
     pdfDoc.embedPng(qrBytes),
   ]);
 
