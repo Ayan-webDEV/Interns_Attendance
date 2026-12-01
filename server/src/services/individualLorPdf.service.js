@@ -55,9 +55,9 @@ const C = {
 
 const REQUIRED_ASSETS = {
   logo: "logo.jpeg",
-  signature: "ceo-signature-transparent.png",
-  seal: "company-seal.png",
-  qr: "udyam-qr-trimmed.png",
+  signature: "ceo-signature.jpeg",
+  seal: "company-seal.jpeg",
+  qr: "udyam-qr.png",
 };
 
 /* ==========================================================================
