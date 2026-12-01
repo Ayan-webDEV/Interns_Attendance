@@ -140,7 +140,28 @@ export default function InternsPage({
                     {(intern.name || "I").trim().charAt(0).toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h3>{intern.name || "Unnamed intern"}</h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3>{intern.name || "Unnamed intern"}</h3>
+
+                      {intern.offerSentStatus === "manual_admin_addition" && (
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            padding: "3px 9px",
+                            borderRadius: "20px",
+                            background: "#FFF3D6",
+                            color: "#986000",
+                            border: "1px solid #F2D49A",
+                            fontSize: "10px",
+                            fontWeight: 700,
+                            letterSpacing: "0.3px",
+                          }}
+                        >
+                          ADDED
+                        </span>
+                      )}
+                    </div>
                     <p>{intern.internId || "No intern ID"}</p>
                   </div>
                   <span className={styles.walletPill}>

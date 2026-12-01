@@ -89,7 +89,8 @@ export default function AttendancePage({
     (record) => record.status === "rejected",
   ).length;
 
-  if (refreshing && !records.length) return <AdminPageSkeleton variant="attendance" />;
+  if (refreshing && !records.length)
+    return <AdminPageSkeleton variant="attendance" />;
 
   const updateCorrection = (key, value) => {
     setCorrection((previous) => ({
@@ -351,7 +352,27 @@ export default function AttendancePage({
 
                     <td>
                       <div className={styles.internName}>
-                        {record.intern?.name || "Unknown intern"}
+                        <span>{record.intern?.name || "Unknown intern"}</span>
+
+                        {record.intern?.offerSentStatus ===
+                          "manual_admin_addition" && (
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              marginLeft: "7px",
+                              padding: "3px 8px",
+                              borderRadius: "20px",
+                              background: "#FFF3D6",
+                              color: "#986000",
+                              border: "1px solid #F2D49A",
+                              fontSize: "10px",
+                              fontWeight: 700,
+                            }}
+                          >
+                            ADDED
+                          </span>
+                        )}
                       </div>
                       <div className={styles.internMeta}>
                         {record.intern?.internId ||
