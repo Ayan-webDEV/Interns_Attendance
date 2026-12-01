@@ -485,12 +485,24 @@ export async function syncMissedAttendanceForIntern({
 
   const windows = getSessionWindows(schedule);
 
+  // const intern = await User.findOne({
+  //   _id: internId,
+  //   group: group._id,
+  //   role: "intern",
+  //   registrationComplete: true,
+  //   status: "active",
+  // })
   const intern = await User.findOne({
     _id: internId,
     group: group._id,
     role: "intern",
-    registrationComplete: true,
     status: "active",
+
+    // Registered interns OR manually added interns.
+    $or: [
+      { registrationComplete: true },
+      { offerSentStatus: "manual_admin_addition" },
+    ],
   })
     .select("_id")
     .lean();
@@ -610,8 +622,13 @@ export async function runMissedAttendanceTracker({ now = new Date() } = {}) {
       const interns = await User.find({
         group: group._id,
         role: "intern",
-        registrationComplete: true,
         status: "active",
+
+        // Include normally registered and manually added interns.
+        $or: [
+          { registrationComplete: true },
+          { offerSentStatus: "manual_admin_addition" },
+        ],
       })
         .select("_id")
         .lean();

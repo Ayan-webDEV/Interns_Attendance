@@ -998,7 +998,9 @@ router.get(
     const records = await Attendance.find(filter)
       .populate({
         path: "intern",
-        select: "name email internId domain group missedAttendanceCount",
+        // select: "name email internId domain group missedAttendanceCount",
+        select:
+          "name email internId domain group missedAttendanceCount offerSentStatus",
 
         populate: {
           path: "group",
