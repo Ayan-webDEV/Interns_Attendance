@@ -83,14 +83,91 @@ function getGroupStartDate(group) {
   );
 }
 
+// function getGroupEndDate(group) {
+//   return (
+//     group?.actualEndDate ||
+//     group?.endDate ||
+//     group?.internshipEndDate ||
+//     group?.internshipEnd ||
+//     null
+//   );
+// }
+
+function getDateKey(value) {
+  if (!value) return null;
+
+  const text = String(value).trim();
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    return text;
+  }
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+function getWorkingEndDateKey(startDateKey, durationDays) {
+  const duration = Number(durationDays);
+
+  if (!startDateKey || !Number.isInteger(duration) || duration < 1) {
+    return null;
+  }
+
+  const [year, month, day] = startDateKey.split("-").map(Number);
+
+  const cursor = new Date(Date.UTC(year, month - 1, day));
+
+  let workingDays = 0;
+  let endKey = null;
+
+  while (workingDays < duration) {
+    const currentKey = [
+      cursor.getUTCFullYear(),
+      String(cursor.getUTCMonth() + 1).padStart(2, "0"),
+      String(cursor.getUTCDate()).padStart(2, "0"),
+    ].join("-");
+
+    if (cursor.getUTCDay() !== 0) {
+      workingDays += 1;
+      endKey = currentKey;
+    }
+
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+
+  return endKey;
+}
+
 function getGroupEndDate(group) {
-  return (
+  const explicitEnd = getDateKey(
     group?.actualEndDate ||
-    group?.endDate ||
-    group?.internshipEndDate ||
-    group?.internshipEnd ||
-    null
+      group?.endDate ||
+      group?.internshipEndDate ||
+      group?.internshipEnd,
   );
+
+  const startDate = getDateKey(getGroupStartDate(group));
+
+  const calculatedEnd = getWorkingEndDateKey(
+    startDate,
+    group?.durationDays ?? group?.duration,
+  );
+
+  if (calculatedEnd && explicitEnd) {
+    return calculatedEnd > explicitEnd ? calculatedEnd : explicitEnd;
+  }
+
+  return calculatedEnd || explicitEnd || null;
 }
 
 /* -------------------------------------------------------------------------- */

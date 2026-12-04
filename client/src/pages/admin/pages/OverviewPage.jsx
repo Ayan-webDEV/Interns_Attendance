@@ -349,7 +349,10 @@ export default function OverviewPage({
 }) {
   const [riskTab, setRiskTab] = useState("first");
 
+  // const firstName = session?.user?.name?.trim().split(/\s+/)[0] || "Admin";
   const firstName = session?.user?.name?.trim().split(/\s+/)[0] || "Admin";
+
+  const pendingApprovalCount = Array.isArray(approvals) ? approvals.length : 0;
 
   /* ---------------------------------------------------------------------- */
   /* Today's session statistics                                             */
@@ -454,7 +457,8 @@ export default function OverviewPage({
 
         <AdminStatCard
           label="Pending approvals"
-          value={approvals.length}
+          // value={approvals.length}
+          value={pendingApprovalCount}
           hint="Awaiting admin review"
           icon={ClipboardCheck}
           tone="purple"

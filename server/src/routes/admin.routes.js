@@ -149,10 +149,14 @@ const PENDING_STATUS = "pending";
 
 const defaultSchedule = {
   firstStart: "09:30",
-  firstEnd: "12:30",
-  secondStart: "13:00",
-  secondEnd: "15:30",
+  firstEnd: "15:15",
+  secondStart: "16:00",
+  secondEnd: "21:30",
   minimumSeconds: Number(process.env.ATTENDANCE_MIN_SECONDS || 50),
+  autoAttendanceStartDelayMinutes: 30,
+  autoAttendanceBatchSize: 30,
+  autoAttendanceBatchIntervalMinutes: 5,
+  autoAttendanceFinalSweepMinutes: 15,
 };
 
 /* -------------------------------------------------------------------------- */
@@ -266,12 +270,43 @@ router.patch(
   requireAuth,
   requireAdmin,
   asyncHandler(async (req, res) => {
+    // Preserve these values when an older client submits only the original
+    // session-time fields. Both schedules and auto-attendance rules live in
+    // the same AppSettings document: attendance-schedule.
+    const existingSettings = await AppSettings.findOne({
+      key: "attendance-schedule",
+    }).lean();
+    const previousValue = existingSettings?.value || {};
+    const body = req.body || {};
+
     const value = {
-      firstStart: String(req.body.firstStart || ""),
-      firstEnd: String(req.body.firstEnd || ""),
-      secondStart: String(req.body.secondStart || ""),
-      secondEnd: String(req.body.secondEnd || ""),
-      minimumSeconds: Number(req.body.minimumSeconds || 50),
+      firstStart: String(body.firstStart || ""),
+      firstEnd: String(body.firstEnd || ""),
+      secondStart: String(body.secondStart || ""),
+      secondEnd: String(body.secondEnd || ""),
+      minimumSeconds: Number(
+        body.minimumSeconds ?? previousValue.minimumSeconds ?? 50,
+      ),
+      autoAttendanceStartDelayMinutes: Number(
+        body.autoAttendanceStartDelayMinutes ??
+          previousValue.autoAttendanceStartDelayMinutes ??
+          defaultSchedule.autoAttendanceStartDelayMinutes,
+      ),
+      autoAttendanceBatchSize: Number(
+        body.autoAttendanceBatchSize ??
+          previousValue.autoAttendanceBatchSize ??
+          defaultSchedule.autoAttendanceBatchSize,
+      ),
+      autoAttendanceBatchIntervalMinutes: Number(
+        body.autoAttendanceBatchIntervalMinutes ??
+          previousValue.autoAttendanceBatchIntervalMinutes ??
+          defaultSchedule.autoAttendanceBatchIntervalMinutes,
+      ),
+      autoAttendanceFinalSweepMinutes: Number(
+        body.autoAttendanceFinalSweepMinutes ??
+          previousValue.autoAttendanceFinalSweepMinutes ??
+          defaultSchedule.autoAttendanceFinalSweepMinutes,
+      ),
     };
 
     const firstStart = toMinutes(value.firstStart);
@@ -300,6 +335,66 @@ router.patch(
       throw new HttpError(
         400,
         "Minimum attendance wait must be 10–600 seconds.",
+      );
+    }
+
+    const autoAttendanceValues = [
+      value.autoAttendanceStartDelayMinutes,
+      value.autoAttendanceBatchSize,
+      value.autoAttendanceBatchIntervalMinutes,
+      value.autoAttendanceFinalSweepMinutes,
+    ];
+
+    if (autoAttendanceValues.some((number) => !Number.isInteger(number))) {
+      throw new HttpError(
+        400,
+        "Automatic attendance settings must be whole numbers.",
+      );
+    }
+
+    if (
+      value.autoAttendanceStartDelayMinutes < 0 ||
+      value.autoAttendanceStartDelayMinutes > 180
+    ) {
+      throw new HttpError(
+        400,
+        "Automatic attendance start delay must be 0–180 minutes.",
+      );
+    }
+
+    if (
+      value.autoAttendanceBatchSize < 1 ||
+      value.autoAttendanceBatchSize > 1000
+    ) {
+      throw new HttpError(
+        400,
+        "Automatic attendance batch size must be 1–1000 interns.",
+      );
+    }
+
+    if (
+      value.autoAttendanceBatchIntervalMinutes < 1 ||
+      value.autoAttendanceBatchIntervalMinutes > 60
+    ) {
+      throw new HttpError(
+        400,
+        "Automatic attendance batch interval must be 1–60 minutes.",
+      );
+    }
+
+    const shortestSessionMinutes = Math.min(
+      firstEnd - firstStart,
+      secondEnd - secondStart,
+    );
+
+    if (
+      value.autoAttendanceFinalSweepMinutes < 1 ||
+      value.autoAttendanceFinalSweepMinutes >= shortestSessionMinutes ||
+      value.autoAttendanceFinalSweepMinutes > 180
+    ) {
+      throw new HttpError(
+        400,
+        `Final automatic attendance sweep must be 1–180 minutes and shorter than both session windows (currently at most ${shortestSessionMinutes - 1} minutes).`,
       );
     }
 
