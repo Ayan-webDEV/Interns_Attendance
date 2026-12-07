@@ -1,4 +1,3 @@
-
 import dotenv from "dotenv";
 
 dotenv.config();
@@ -10,14 +9,18 @@ dotenv.config();
 const API_URL = "https://api.brevo.com/v3";
 
 const CONFIG = {
-  apiKey: process.env.BREVO_API_KEY,
+  // apiKey: process.env.BREVO_API_KEY,
+  apiKey: process.env.AssessmentBrevo2_API_KEY,
 
   sender: {
-    name: process.env.BREVO_SENDER_NAME,
-    email: process.env.BREVO_SENDER_EMAIL,
+    // name: process.env.BREVO_SENDER_NAME,
+    // email: process.env.BREVO_SENDER_EMAIL,
+    name: process.env.AssessmentBrevo2_SENDER_NAME,
+    email: process.env.AssessmentBrevo2_SENDER_EMAIL,
   },
 
-  replyTo: process.env.BREVO_REPLY_TO,
+  // replyTo: process.env.BREVO_REPLY_TO,
+  replyTo: process.env.AssessmentBrevo2_REPLY_TO,
 
   receiver: process.env.TEST_RECEIVER_EMAIL,
 };
@@ -40,9 +43,7 @@ function validateConfig() {
     "TEST_RECEIVER_EMAIL",
   ];
 
-  const missing = required.filter(
-    (key) => !process.env[key]?.trim()
-  );
+  const missing = required.filter((key) => !process.env[key]?.trim());
 
   if (missing.length > 0) {
     console.error("\n❌ MISSING ENVIRONMENT VARIABLES:");
@@ -88,7 +89,6 @@ async function checkConnection() {
     console.log("Company:", data.companyName || "N/A");
 
     return true;
-
   } catch (error) {
     console.error("\n❌ CONNECTION ERROR:", error.message);
     return false;
@@ -142,7 +142,7 @@ async function sendTestEmail() {
               VELOOP Official
             </h2>
 
-            <h3>VELoop Consultancy Test for LOR Download mail is successfull!</h3>
+            <h3>VELoop Consultancy Test for Assessment mail is successfull!</h3>
 
             <p>Hello,</p>
 
@@ -197,7 +197,6 @@ async function sendTestEmail() {
     console.log("\n📩 Check your inbox and spam folder.");
 
     return true;
-
   } catch (error) {
     console.error("\n❌ EMAIL ERROR:", error.message);
     return false;

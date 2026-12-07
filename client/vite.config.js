@@ -3,5 +3,5 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  envPrefix: ["VITE_", "GOOGLE_CLIENT_ID"],
+  envPrefix: ["VITE_", "GOOGLE_CLIENT_ID", "API_URL"],
 });

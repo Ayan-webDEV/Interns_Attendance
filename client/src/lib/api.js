@@ -19,8 +19,13 @@
 // }
 // export const apiUrl = API_URL;
 
+// const API_URL = (
+//   import.meta.env.API_URL ||
+//   "https://interns-attendance-mig.onrender.com/api"
+// ).replace(/\/$/, "");
 
 const API_URL = (
+  import.meta.env.VITE_API_URL ||
   import.meta.env.API_URL ||
   "https://interns-attendance-mig.onrender.com/api"
 ).replace(/\/$/, "");
@@ -35,16 +40,12 @@ export async function api(path, { token, ...options } = {}) {
     },
   });
 
-  const data = await res
-    .json()
-    .catch(() => ({
-      message: "Unexpected server response.",
-    }));
+  const data = await res.json().catch(() => ({
+    message: "Unexpected server response.",
+  }));
 
   if (!res.ok) {
-    throw new Error(
-      data.message || `Request failed (${res.status})`
-    );
+    throw new Error(data.message || `Request failed (${res.status})`);
   }
 
   return data;

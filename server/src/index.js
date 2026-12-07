@@ -672,6 +672,11 @@ import { connectDB } from "./config/db.js";
 import authRoutes from "./routes/auth.routes.js";
 import groupRoutes from "./routes/group.routes.js";
 import lorRoutes from "./routes/lor.routes.js";
+import assessmentRoutes from "./routes/assessment.routes.js";
+import {
+  startAssessmentEmailRotationScheduler,
+  stopAssessmentEmailRotationScheduler,
+} from "./services/assessmentEmail.service.js";
 import attendanceRoutes from "./routes/attendance.routes.js";
 import walletRoutes from "./routes/wallet.routes.js";
 import promoRoutes from "./routes/promo.routes.js";
@@ -808,6 +813,14 @@ app.use("/api/groups", groupRoutes);
 // Public endpoints have their own rate limiter inside lor.routes.js.
 
 app.use("/api/lor", lorRoutes);
+
+/* -------------------------------------------------------------------------- */
+/* Public internship assessment requests                                      */
+/* -------------------------------------------------------------------------- */
+
+// Interns identify themselves with their Intern ID and registered full name.
+// The route verifies the record server-side and sends to its saved email.
+app.use("/api/assessment", assessmentRoutes);
 
 /* -------------------------------------------------------------------------- */
 /* Attendance routes                                                          */
@@ -954,6 +967,9 @@ async function startServer() {
 
     console.log("[AttendanceAPI] Database connection established.");
 
+    // Keep assessment email counters aligned with the daily 05:31 IST reset.
+    startAssessmentEmailRotationScheduler();
+
     // Start automatic missed-session tracking.
     startMissedAttendanceTracker({
       intervalMs: 60 * 1000,
@@ -977,6 +993,7 @@ async function shutdown(signal) {
   console.log(`[AttendanceAPI] ${signal} received. Shutting down...`);
 
   stopMissedAttendanceTracker();
+  stopAssessmentEmailRotationScheduler();
 
   if (server) {
     server.close(() => {

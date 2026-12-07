@@ -20,6 +20,8 @@ import Manage from "./pages/Manage/Manage";
 import PublicPolicies from "./pages/PublicPolicies";
 import LORDownloadPage from "./pages/LORDownload/LORDownloadPage.jsx";
 import LORVerifyPage from "./pages/LORVerify/LORVerifyPage.jsx";
+import AssessmentRequestPage from "./pages/AssessmentRequest/AssessmentRequestPage.jsx";
+
 import "./styles/global.css";
 import CompatibilityErrorPage from "./compatibility/CompatibilityErrorPage";
 
@@ -81,8 +83,14 @@ function App() {
 
   const isAdmin = user?.role === "admin";
 
-  const isAllowedPublicPage =
-    location.pathname === "/login" || location.pathname === "/policies";
+  // const isAllowedPublicPage =
+  //   location.pathname === "/login" || location.pathname === "/policies";
+  const isAllowedPublicPage = [
+    "/login",
+    "/policies",
+    "/assessment",
+    "/get-assessment",
+  ].includes(location.pathname);
 
   const shouldShowCompatibilityError =
     Boolean(user) && !isAdmin && isBelow300 && !isAllowedPublicPage;
@@ -149,16 +157,15 @@ function App() {
       <Route path="/policies" element={<PublicPolicies />} />
 
       {/* Public individual LOR download — no login required */}
-<Route
-  path="/lor/download"
-  element={<LORDownloadPage />}
-/>
+      <Route path="/lor/download" element={<LORDownloadPage />} />
 
-{/* Public individual LOR verification */}
-<Route
-  path="/lor/verify"
-  element={<LORVerifyPage />}
-/>
+      {/* Public individual LOR verification */}
+      <Route path="/lor/verify" element={<LORVerifyPage />} />
+
+      {/* Public assessment request page */}
+      <Route path="/assessment" element={<AssessmentRequestPage />} />
+
+      <Route path="/get-assessment" element={<AssessmentRequestPage />} />
 
       <Route element={privateShell}>
         <Route
