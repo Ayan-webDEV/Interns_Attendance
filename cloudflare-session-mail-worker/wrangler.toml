@@ -1,0 +1,14 @@
+name = "veloop-session-mail-worker"
+main = "src/index.js"
+compatibility_date = "2026-12-19"
+
+workers_dev = true
+
+# Replace this with your actual Render backend origin.
+# Do not include /api or a trailing slash.
+[vars]
+API_BASE_URL = "https://interns-attendance-mig.onrender.com"
+
+[triggers]
+# One invocation every minute.
+crons = ["* * * * *"]
