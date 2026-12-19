@@ -1010,3 +1010,33 @@
     flex-direction: column;
   }
 }
+
+/* LIVE WORKER STATUS */
+
+.workerConnectedNotice {
+  border-color: #cfe5d0;
+  background: #f3faf2;
+}
+
+.workerConnectedNotice > span:first-child {
+  background: #e1f2df;
+  color: #43834a;
+}
+
+.workerConnectedNotice strong {
+  color: #356b3d;
+}
+
+.workerConnectedNotice p {
+  color: #6d8c70;
+}
+
+.workerConnected {
+  flex: none;
+  padding: 5px 8px;
+  border-radius: 20px;
+  background: #e3f3e2;
+  color: #377b43;
+  font-size: 8px;
+  font-weight: 750;
+}

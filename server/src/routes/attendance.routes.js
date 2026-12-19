@@ -19,6 +19,10 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { HttpError } from "../utils/httpError.js";
 
 import { syncMissedAttendanceForIntern } from "../services/attendanceMissedTracker.js";
+import {
+  handleAttendanceSubmitted,
+  handleAttendanceMissed,
+} from "../services/sessionMail/attendanceEvent.service.js";
 
 const router = Router();
 
@@ -983,6 +987,27 @@ router.post(
       throw error;
     }
 
+    // Queue attendance milestone emails after a real submission.
+    // Mail failures must never prevent attendance from being saved.
+    try {
+      const mailResult = await handleAttendanceSubmitted({
+        internId: req.user._id,
+        attendanceId: attendance._id,
+      });
+
+      if (mailResult.queued?.length) {
+        console.info("[SessionMail] Attendance milestone queued:", {
+          internId: String(req.user._id),
+          templates: mailResult.queued,
+        });
+      }
+    } catch (mailError) {
+      console.error(
+        "[SessionMail] Attendance submission event failed:",
+        mailError?.message || mailError,
+      );
+    }
+
     res.status(201).json({
       message: `Session ${session.sessionNumber} attendance request sent. It will count only after admin approval.`,
 
@@ -1529,6 +1554,33 @@ router.post(
       );
     }
 
+    // const result = await Attendance.updateMany(
+    //   {
+    //     _id: {
+    //       $in: ids,
+    //     },
+    //     status: "pending",
+    //   },
+    //   {
+    //     $set: {
+    //       status: "rejected",
+    //       rejectedAt: new Date(),
+    //       rejectedBy: req.user._id,
+    //       rejectionReason: reason.slice(0, 500),
+    //     },
+
+    //     $push: {
+    //       approvalHistory: {
+    //         action: "rejected",
+    //         actor: req.user._id,
+    //         at: new Date(),
+    //         note: reason.slice(0, 500),
+    //       },
+    //     },
+    //   },
+    // );
+    const rejectionAt = new Date();
+
     const result = await Attendance.updateMany(
       {
         _id: {
@@ -1539,21 +1591,45 @@ router.post(
       {
         $set: {
           status: "rejected",
-          rejectedAt: new Date(),
+          rejectedAt: rejectionAt,
           rejectedBy: req.user._id,
           rejectionReason: reason.slice(0, 500),
         },
-
         $push: {
           approvalHistory: {
             action: "rejected",
             actor: req.user._id,
-            at: new Date(),
+            at: rejectionAt,
             note: reason.slice(0, 500),
           },
         },
       },
     );
+
+    // Only process rows actually rejected by this operation.
+    const rejectedRecords = await Attendance.find({
+      _id: { $in: ids },
+      status: "rejected",
+      rejectedBy: req.user._id,
+      rejectedAt: rejectionAt,
+    })
+      .select("_id intern")
+      .lean();
+
+    // A mail error must not roll back or interrupt bulk rejection.
+    for (const record of rejectedRecords) {
+      try {
+        await handleAttendanceMissed({
+          internId: record.intern,
+          attendanceId: record._id,
+        });
+      } catch (mailError) {
+        console.error("[SessionMail] Rejection event failed:", {
+          attendanceId: String(record._id),
+          message: mailError?.message || String(mailError),
+        });
+      }
+    }
 
     res.json({
       message: `${result.modifiedCount} request(s) rejected. Interns can submit a new request during the same session window.`,

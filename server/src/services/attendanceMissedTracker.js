@@ -753,6 +753,7 @@ import Attendance from "../models/Attendance.js";
 import InternshipGroup from "../models/InternshipGroup.js";
 import User from "../models/User.js";
 import AppSettings from "../models/AppSettings.js";
+import { handleAttendanceMissed } from "./sessionMail/attendanceEvent.service.js";
 
 /* -------------------------------------------------------------------------- */
 /* Configuration                                                              */
@@ -2154,6 +2155,25 @@ export async function syncMissedAttendanceForIntern({
         manualQueueProcessed.add(manualKey);
       } else {
         missedCreated += 1;
+
+        // Only genuine automatically-missed records generate mail.
+        // Manual-added review placeholders are deliberately excluded.
+        try {
+          if (result.attendanceId) {
+            await handleAttendanceMissed({
+              internId: intern._id,
+              attendanceId: result.attendanceId,
+            });
+          }
+        } catch (mailError) {
+          console.error(
+            "[SessionMail] Automatic missed-session event failed:",
+            {
+              internId: String(intern._id),
+              message: mailError?.message || String(mailError),
+            },
+          );
+        }
       }
     } else {
       skipped += 1;

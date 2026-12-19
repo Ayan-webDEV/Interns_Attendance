@@ -46,6 +46,10 @@ const EVENT_LABELS = {
   attendance_milestone_32: "Attendance milestone 32",
   attendance_milestone_47: "Attendance milestone 47",
   internship_halfway: "Internship halfway",
+  attendance_first_missed: "First missed session",
+  attendance_second_missed: "Second missed session",
+  attendance_four_consecutive_missed: "Four consecutive misses",
+  attendance_milestone: "Attendance milestone",
 };
 
 function formatDate(value) {
@@ -327,10 +331,7 @@ function QueueTable({
       <div className={styles.emptyState}>
         <Mail size={28} />
         <strong>No queue records found</strong>
-        <p>
-          Email records will appear here when attendance events are connected to
-          the queue service.
-        </p>
+        <p>No matching email records are currently in the queue.</p>
       </div>
     );
   }
@@ -507,6 +508,11 @@ export default function SessionMailQueueActivity() {
   const [selectedRecord, setSelectedRecord] = useState(null);
 
   const isCEO = overview?.isCEO === true;
+  const workerConnected = overview?.worker?.connected === true;
+
+  const workerLastSeen = overview?.worker?.lastSeenAt
+    ? formatDate(overview.worker.lastSeenAt)
+    : "";
 
   const loadOverview = useCallback(async () => {
     try {
@@ -727,22 +733,39 @@ export default function SessionMailQueueActivity() {
       </header>
 
       {/* WORKER STATUS NOTICE */}
-      <section className={styles.workerNotice}>
+      {/* LIVE WORKER STATUS */}
+      <section
+        className={`${styles.workerNotice} ${
+          workerConnected ? styles.workerConnectedNotice : ""
+        }`}
+      >
         <span>
-          <Clock3 size={19} />
+          {workerConnected ? <CheckCircle2 size={19} /> : <Clock3 size={19} />}
         </span>
 
         <div>
-          <strong>Queue processing worker is not connected yet</strong>
+          <strong>
+            {workerConnected
+              ? "Cloudflare delivery worker is connected"
+              : "Cloudflare delivery worker has not checked in recently"}
+          </strong>
 
           <p>
-            This page reads and manages stored queue records. Requeued messages
-            remain queued until the Cloudflare delivery worker is implemented
-            and connected.
+            {workerConnected
+              ? `The backend received a successful Worker tick. Last check-in: ${workerLastSeen}.`
+              : workerLastSeen
+                ? `Last successful backend check-in: ${workerLastSeen}. Check the Cloudflare Cron Trigger and backend logs.`
+                : "No successful Worker check-in has been recorded yet. Verify the Worker secret, backend URL and Cron Trigger."}
           </p>
         </div>
 
-        <span className={styles.workerPending}>Pending integration</span>
+        <span
+          className={
+            workerConnected ? styles.workerConnected : styles.workerPending
+          }
+        >
+          {workerConnected ? "Connected" : "Waiting for heartbeat"}
+        </span>
       </section>
 
       {/* METRICS */}

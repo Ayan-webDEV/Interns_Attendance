@@ -27,8 +27,10 @@ import {
 import { timingSafeEqual } from "node:crypto";
 
 import { runSessionMailQueueProcessor } from "../services/sessionMail/queue.service.js";
+import { runInternshipHalfwayMailSweep } from "../services/sessionMail/internshipMilestone.service.js";
 
 const router = Router();
+let workerTemplatesInitialized = false;
 
 function verifySessionMailWorker(req, res, next) {
   const expected = String(process.env.SESSION_MAIL_WORKER_SECRET || "");
@@ -71,15 +73,68 @@ router.post(
       Math.max(1, Number(req.body?.maxMessages) || 12),
     );
 
+    const { EmailTemplate, Counter } = getSessionMailModels();
+
+    // Seed the defaults once per backend process before processing mail.
+    if (!workerTemplatesInitialized) {
+      await ensureSessionMailTemplates(EmailTemplate);
+      workerTemplatesInitialized = true;
+    }
+
+    // A halfway sweep failure must not interrupt normal queue delivery.
+    let halfwaySweep;
+
+    try {
+      halfwaySweep = await runInternshipHalfwayMailSweep();
+    } catch (error) {
+      halfwaySweep = {
+        skipped: false,
+        errors: 1,
+        message: error?.message || "Halfway sweep failed.",
+      };
+
+      console.error(
+        "[SessionMail] Halfway sweep failed:",
+        error?.message || error,
+      );
+    }
+
+    // Process older queued emails and any newly created halfway messages.
     const result = await runSessionMailQueueProcessor({
       maxMessages,
     });
+
+    const heartbeatAt = new Date();
+
+    // This timestamp is used by the admin dashboard to determine
+    // whether Cloudflare has successfully reached this backend recently.
+    try {
+      await Counter.updateOne(
+        {
+          _id: "session-mail-worker-heartbeat",
+        },
+        {
+          $set: {
+            value: heartbeatAt.getTime(),
+          },
+        },
+        {
+          upsert: true,
+        },
+      );
+    } catch (error) {
+      console.error(
+        "[SessionMail] Could not record worker heartbeat:",
+        error?.message || error,
+      );
+    }
 
     res.json({
       success: true,
       message: "Session mail queue cycle completed.",
       worker: "cloudflare-session-mail",
-      processedAt: new Date(),
+      processedAt: heartbeatAt,
+      halfwaySweep,
       result,
     });
   }),
@@ -351,7 +406,7 @@ function getEncryptedCredentialObject(api) {
 router.get(
   "/overview",
   asyncHandler(async (req, res) => {
-    const { BrevoApi, PermissionGrant, MailQueue, AuditLog } =
+    const { BrevoApi, PermissionGrant, MailQueue, AuditLog, Counter } =
       getSessionMailModels();
 
     const now = new Date();
@@ -367,6 +422,7 @@ router.get(
       failedEmails,
       sentLast24Hours,
       recentActivity,
+      workerHeartbeat,
     ] = await Promise.all([
       BrevoApi.countDocuments({}),
 
@@ -405,41 +461,54 @@ router.get(
         .select("action actorEmail targetType targetId createdAt")
         .lean(),
     ]);
+    (Counter.findById("session-mail-worker-heartbeat").lean(),
+      res.json({
+        success: true,
 
-    res.json({
-      success: true,
+        isCEO: isSessionMailCEO(req.user),
 
-      isCEO: isSessionMailCEO(req.user),
+        totalApis,
+        activeApis,
 
-      totalApis,
-      activeApis,
+        worker: {
+          lastSeenAt: workerHeartbeat?.value
+            ? new Date(workerHeartbeat.value)
+            : null,
 
-      senderName: String(process.env.SESSION_MAIL_SENDER_NAME || "VELoop CO."),
+          connected: Boolean(
+            workerHeartbeat?.value &&
+            Date.now() - Number(workerHeartbeat.value) <= 3 * 60 * 1000,
+          ),
+        },
 
-      queue: {
-        queued: queuedEmails,
-        sending: sendingEmails,
-        failed: failedEmails,
-        sentLast24Hours,
-      },
+        senderName: String(
+          process.env.SESSION_MAIL_SENDER_NAME || "VELoop CO.",
+        ),
 
-      permissions: myGrants.map((grant) => ({
-        permissionType: grant.permissionType,
-        apiNumbers: grant.apiNumbers || [],
-        allApis: !grant.apiNumbers?.length,
-        grantedByEmail: grant.grantedByEmail,
-        expiresAt: grant.expiresAt,
-      })),
+        queue: {
+          queued: queuedEmails,
+          sending: sendingEmails,
+          failed: failedEmails,
+          sentLast24Hours,
+        },
 
-      recentActivity: recentActivity.map((item) => ({
-        id: String(item._id),
-        action: item.action,
-        actorEmail: item.actorEmail || "",
-        targetType: item.targetType || "",
-        targetId: item.targetId || "",
-        createdAt: item.createdAt,
-      })),
-    });
+        permissions: myGrants.map((grant) => ({
+          permissionType: grant.permissionType,
+          apiNumbers: grant.apiNumbers || [],
+          allApis: !grant.apiNumbers?.length,
+          grantedByEmail: grant.grantedByEmail,
+          expiresAt: grant.expiresAt,
+        })),
+
+        recentActivity: recentActivity.map((item) => ({
+          id: String(item._id),
+          action: item.action,
+          actorEmail: item.actorEmail || "",
+          targetType: item.targetType || "",
+          targetId: item.targetId || "",
+          createdAt: item.createdAt,
+        })),
+      }));
   }),
 );
 
