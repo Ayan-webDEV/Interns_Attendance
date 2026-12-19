@@ -21,6 +21,10 @@ import PublicPolicies from "./pages/PublicPolicies";
 import LORDownloadPage from "./pages/LORDownload/LORDownloadPage.jsx";
 import LORVerifyPage from "./pages/LORVerify/LORVerifyPage.jsx";
 import AssessmentRequestPage from "./pages/AssessmentRequest/AssessmentRequestPage.jsx";
+// <<<<<<< Updated upstream
+// =======
+import SessionEmailsPage from "./pages/SessionEmails/SessionEmailsPage.jsx";
+// >>>>>>> Stashed changes
 
 import "./styles/global.css";
 import CompatibilityErrorPage from "./compatibility/CompatibilityErrorPage";
@@ -339,6 +343,17 @@ function App() {
             )
           }
         />
+
+        <Route
+          path="/admin/session-mails/*"
+          element={
+            user?.role === "admin" ? (
+              <SessionEmailsPage user={user} />
+            ) : (
+              <Navigate to="/intern/dashboard" replace />
+            )
+          }
+        />
       </Route>
 
       {/* Backwards-compatible paths for bookmarks from the previous portal. */}
@@ -387,7 +402,24 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")).render(
+// createRoot(document.getElementById("root")).render(
+//   <React.StrictMode>
+//     <ToastProvider>
+//       <BrowserRouter>
+//         <App />
+//       </BrowserRouter>
+//     </ToastProvider>
+//   </React.StrictMode>,
+// );
+const rootElement = document.getElementById("root");
+
+if (!rootElement) {
+  throw new Error("React root element #root was not found.");
+}
+
+const root = createRoot(rootElement);
+
+root.render(
   <React.StrictMode>
     <ToastProvider>
       <BrowserRouter>
@@ -396,3 +428,10 @@ createRoot(document.getElementById("root")).render(
     </ToastProvider>
   </React.StrictMode>,
 );
+
+// Clean up the previous React root during Vite HMR updates.
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => {
+    root.unmount();
+  });
+}

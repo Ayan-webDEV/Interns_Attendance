@@ -1,0 +1,778 @@
+.dashboard {
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+  color: var(--ink);
+}
+
+.pageHeader {
+  margin-bottom: 4px;
+}
+
+.eyebrow {
+  display: inline-block;
+  margin-bottom: 9px;
+  color: #61806d;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+
+.pageTitle {
+  margin: 0;
+  color: #17251f;
+  font-family: Manrope, sans-serif;
+  font-size: clamp(25px, 3vw, 32px);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+}
+
+.pageDescription {
+  margin: 7px 0 0;
+  color: #758078;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.headerActions {
+  flex-wrap: wrap;
+}
+
+.updatedAt {
+  color: #87928a;
+  font-size: 10px;
+}
+
+.refreshButton {
+  min-height: 37px;
+  padding: 0 13px;
+  border: 1px solid #dce5dc;
+  border-radius: 9px;
+  background: #fff;
+  color: #315a42;
+  font-size: 11px;
+  font-weight: 700;
+  transition: 160ms ease;
+}
+
+.refreshButton:hover:not(:disabled) {
+  border-color: #a9c8a5;
+  background: #f5faef;
+}
+
+.refreshButton:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.spinning {
+  animation: spin 0.9s linear infinite;
+}
+
+.metricsGrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.metricCard {
+  min-width: 0;
+  padding: 17px;
+  border: 1px solid #e5eae3;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+.metricTop {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.metricIcon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border-radius: 10px;
+}
+
+.metricIcon.green {
+  background: #edf7e6;
+  color: #54834a;
+}
+
+.metricIcon.blue {
+  background: #edf3ff;
+  color: #5578c4;
+}
+
+.metricIcon.orange {
+  background: #fff4e9;
+  color: #c17a35;
+}
+
+.metricIcon.red {
+  background: #fff0ed;
+  color: #c85d4e;
+}
+
+.metricIcon.purple {
+  background: #f3efff;
+  color: #7863b5;
+}
+
+.metricLabel {
+  min-width: 0;
+  color: #68766d;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.metricValue {
+  display: block;
+  margin-top: 17px;
+  color: #1c3025;
+  font-family: Manrope, sans-serif;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.metricDescription {
+  display: block;
+  margin-top: 7px;
+  color: #89938c;
+  font-size: 10px;
+}
+
+.mainGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.85fr);
+  gap: 15px;
+  align-items: stretch;
+}
+
+.panel {
+  min-width: 0;
+  overflow: hidden;
+  padding: 19px;
+  border: 1px solid #e4e9e2;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+.panelHeader {
+  margin-bottom: 17px;
+}
+
+.panelTitle {
+  margin: 0;
+  color: #203329;
+  font-family: Manrope, sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.panelSubtitle {
+  margin: 5px 0 0;
+  color: #87928a;
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  color: #38734f;
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.textLink:hover,
+.panelFooter a:hover,
+.securityLink:hover {
+  color: #174b38;
+  text-decoration: underline;
+}
+
+.apiList {
+  display: flex;
+  flex-direction: column;
+}
+
+.apiRow {
+  display: grid;
+  grid-template-columns: minmax(170px, 1.15fr) minmax(145px, 0.95fr) minmax(
+      140px,
+      0.8fr
+    );
+  gap: 15px;
+  align-items: center;
+  padding: 14px 0;
+  border-top: 1px solid #edf0eb;
+}
+
+.apiMain {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 10px;
+}
+
+.apiIcon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border-radius: 10px;
+  background: #eef6e9;
+  color: #47794b;
+}
+
+.apiIdentity {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.apiIdentity strong {
+  overflow-wrap: anywhere;
+  color: #2b3d32;
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.apiNumber {
+  color: #89948c;
+  font-size: 9px;
+}
+
+.activeBadge,
+.inactiveBadge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 20px;
+  padding: 3px 7px;
+  font-size: 8px;
+  font-weight: 750;
+}
+
+.activeBadge {
+  background: #edf7e8;
+  color: #4c8245;
+}
+
+.inactiveBadge {
+  background: #fff1ec;
+  color: #b75e4c;
+}
+
+.apiDetails {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 1fr;
+  gap: 3px;
+}
+
+.apiDetails span,
+.usageBlock > div > span {
+  color: #9aa39d;
+  font-size: 9px;
+}
+
+.apiDetails strong {
+  overflow-wrap: anywhere;
+  margin-bottom: 4px;
+  color: #526158;
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.usageBlock {
+  min-width: 0;
+}
+
+.usageBlock > div > strong {
+  color: #536a59;
+  font-size: 10px;
+}
+
+.usageTrack {
+  height: 6px;
+  overflow: hidden;
+  margin-top: 8px;
+  border-radius: 10px;
+  background: #edf1eb;
+}
+
+.usageFill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #78a96d, #bddb88);
+  transition: width 250ms ease;
+}
+
+.usageBlock small {
+  display: block;
+  margin-top: 6px;
+  color: #9aa39c;
+  font-size: 8px;
+}
+
+.panelFooter {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 13px;
+  border-top: 1px solid #edf0eb;
+  color: #849087;
+  font-size: 9px;
+}
+
+.panelFooter strong {
+  color: #415e49;
+}
+
+.panelFooter a,
+.securityLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #38734f;
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.securitySummary {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 13px;
+  border: 1px solid #e6eee2;
+  border-radius: 11px;
+  background: #f8fbf5;
+}
+
+.securityIcon {
+  display: grid;
+  width: 35px;
+  height: 35px;
+  flex: none;
+  place-items: center;
+  border-radius: 10px;
+  background: #e9f4e1;
+  color: #56834e;
+}
+
+.securitySummary strong {
+  color: #2f4b37;
+  font-size: 11px;
+}
+
+.securitySummary p {
+  margin: 5px 0 0;
+  color: #7e8a80;
+  font-size: 9px;
+  line-height: 1.6;
+}
+
+.permissionEmpty {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 9px;
+  background: #f7f8f5;
+  color: #829086;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.permissionList {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 13px;
+}
+
+.permissionItem {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid #e9eee7;
+  border-radius: 10px;
+}
+
+.permissionTop {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.permissionTop strong {
+  color: #354d3c;
+  font-size: 10px;
+}
+
+.permissionItem > span {
+  color: #849087;
+  font-size: 9px;
+  overflow-wrap: anywhere;
+}
+
+.permissionActive {
+  flex: none;
+  align-self: flex-start;
+  padding: 3px 7px;
+  border-radius: 20px;
+  background: #edf7e8;
+  color: #4e8048;
+  font-size: 8px;
+  font-weight: 750;
+}
+
+.securityLink {
+  margin-top: 14px;
+}
+
+.queueGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.queueMetric {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 10px;
+  border: 1px solid #edf0eb;
+  border-radius: 11px;
+  background: #fbfcfa;
+}
+
+.queueMetric > span {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 9px;
+}
+
+.queueMetric strong {
+  color: #24382c;
+  font-family: Manrope, sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.queueMetric small {
+  color: #87928a;
+  font-size: 9px;
+}
+
+.queueIconOrange {
+  background: #fff2e5;
+  color: #b97836;
+}
+
+.queueIconBlue {
+  background: #edf3ff;
+  color: #5875bd;
+}
+
+.queueIconRed {
+  background: #fff0ed;
+  color: #c35c4d;
+}
+
+.queueIconGreen {
+  background: #edf7e8;
+  color: #54834a;
+}
+
+.queueFootnote {
+  margin-top: 14px;
+  color: #9aa39c;
+  font-size: 9px;
+  line-height: 1.6;
+}
+
+.activityList {
+  display: flex;
+  flex-direction: column;
+}
+
+.activityItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 0;
+  border-top: 1px solid #edf0eb;
+}
+
+.activityIcon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  place-items: center;
+  border-radius: 9px;
+  background: #f0f5ed;
+  color: #638267;
+}
+
+.activityContent {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.activityContent strong {
+  color: #415247;
+  font-size: 10px;
+}
+
+.activityContent span {
+  overflow-wrap: anywhere;
+  color: #909b93;
+  font-size: 9px;
+}
+
+.activityItem time {
+  flex: none;
+  color: #9aa39c;
+  font-size: 8px;
+  text-align: right;
+}
+
+.emptyState {
+  display: flex;
+  min-height: 175px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  text-align: center;
+}
+
+.emptyIcon {
+  display: grid;
+  width: 43px;
+  height: 43px;
+  place-items: center;
+  margin-bottom: 11px;
+  border-radius: 13px;
+  background: #eef6e9;
+  color: #5b8959;
+}
+
+.emptyState strong {
+  color: #415247;
+  font-size: 11px;
+}
+
+.emptyState p {
+  max-width: 290px;
+  margin: 6px 0 13px;
+  color: #89948c;
+  font-size: 9px;
+  line-height: 1.6;
+}
+
+.primaryLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 35px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: #174b38;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.primaryLink:hover {
+  background: #22664b;
+}
+
+.errorBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 13px 14px;
+  border: 1px solid #f0d2ca;
+  border-radius: 11px;
+  background: #fff5f2;
+  color: #b95747;
+}
+
+.errorBanner > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.errorBanner strong {
+  font-size: 11px;
+}
+
+.errorBanner p {
+  margin: 5px 0 0;
+  color: #9c645b;
+  font-size: 10px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.errorBanner button {
+  flex: none;
+  padding: 6px 9px;
+  border: 1px solid #efc8be;
+  border-radius: 7px;
+  background: #fff;
+  color: #a84f40;
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.systemNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px 14px;
+  border: 1px solid #e3eadf;
+  border-radius: 10px;
+  background: #f7faf4;
+  color: #6f8272;
+}
+
+.systemNote svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.systemNote p {
+  margin: 0;
+  font-size: 9px;
+  line-height: 1.6;
+}
+
+.loadingPage {
+  display: flex;
+  min-height: 350px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #4c6953;
+  text-align: center;
+}
+
+.loadingPage strong {
+  margin-top: 14px;
+  font-size: 13px;
+}
+
+.loadingPage p {
+  margin-top: 6px;
+  color: #89948c;
+  font-size: 10px;
+}
+
+.loadingSpinner {
+  width: 30px;
+  height: 30px;
+  border: 3px solid #e2eadc;
+  border-top-color: #54834a;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 1150px) {
+  .metricsGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .mainGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .metricsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .apiRow {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .apiDetails {
+    grid-column: 1 / -1;
+    grid-template-columns: 65px minmax(0, 1fr);
+    align-items: baseline;
+  }
+
+  .usageBlock {
+    grid-column: 1 / -1;
+  }
+
+  .queueGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .metricsGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .metricCard {
+    padding: 14px;
+  }
+
+  .panel {
+    padding: 14px;
+  }
+
+  .apiRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .apiDetails,
+  .usageBlock {
+    grid-column: auto;
+  }
+
+  .activityItem {
+    align-items: flex-start;
+  }
+
+  .activityItem time {
+    max-width: 90px;
+    line-height: 1.4;
+  }
+}

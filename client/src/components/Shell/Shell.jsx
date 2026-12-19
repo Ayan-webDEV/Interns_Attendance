@@ -21,6 +21,16 @@ import {
   Award,
   Search,
   Command,
+  Mail,
+  ChevronDown,
+  KeyRound,
+  Plus,
+  FileText,
+  Activity,
+  Eye,
+  FileCog,
+  Inbox,
+  // SquareText,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { tokenStore } from "../../api/client";
@@ -68,6 +78,11 @@ const pathLabels = {
   "/admin/promos": "Promo codes",
   "/admin/notifications": "Broadcasts",
   "/admin/settings": "Portal settings",
+  // "/admin/session-mails": "API & Mails",
+  "/admin/session-mails/apis/add": "Add APIs",
+  "/admin/session-mails/apis/edit": "Edit APIs",
+  "/admin/session-mails/apis/view": "View APIs",
+  "/admin/session-mails/templates": "Edit Mails",
 };
 
 export default function Shell({ user, onLogout }) {
@@ -86,6 +101,18 @@ export default function Shell({ user, onLogout }) {
 
   const nav = useNavigate();
   const location = useLocation();
+
+  const [sessionMailExpanded, setSessionMailExpanded] = useState(() =>
+    location.pathname.startsWith("/admin/session-mails"),
+  );
+  const [apiKeysExpanded, setApiKeysExpanded] = useState(() =>
+    location.pathname.startsWith("/admin/session-mails/apis"),
+  );
+
+  const [templatesExpanded, setTemplatesExpanded] = useState(() =>
+    location.pathname.startsWith("/admin/session-mails/templates"),
+  );
+
   const isAdmin = user?.role === "admin";
   const brand = import.meta.env.VITE_BRAND_NAME || "VELoop Rewards";
   const links = isAdmin ? adminLinks : internLinks;
@@ -173,6 +200,20 @@ export default function Shell({ user, onLogout }) {
     onLogout?.();
     nav("/login", { replace: true });
   };
+
+  useEffect(() => {
+    if (location.pathname.startsWith("/admin/session-mails")) {
+      setSessionMailExpanded(true);
+    }
+
+    if (location.pathname.startsWith("/admin/session-mails/apis")) {
+      setApiKeysExpanded(true);
+    }
+
+    if (location.pathname.startsWith("/admin/session-mails/templates")) {
+      setTemplatesExpanded(true);
+    }
+  }, [location.pathname]);
 
   return (
     <div className={styles.app}>
@@ -262,6 +303,181 @@ export default function Shell({ user, onLogout }) {
                 )}
               </NavLink>
             ))}
+
+          {/* =====================================================
+    API & MAILS — NESTED NAVIGATION
+===================================================== */}
+
+          {isAdmin && (
+            <section className={`${styles.sessionMailSection} flex flex-col`}>
+              <p className={styles.navLabel}>API & MAILS</p>
+
+              {/* OVERVIEW */}
+              <NavLink
+                to="/admin/session-mails"
+                end
+                onClick={() => setMobileOpen(false)}
+                className={({ isActive }) =>
+                  `${styles.navItem} ${isActive ? styles.active : ""}`
+                }
+              >
+                <span className={styles.navIcon}>
+                  <LayoutDashboard size={18} strokeWidth={1.9} />
+                </span>
+                <span className={styles.navText}>Overview</span>
+                <ChevronRight size={15} className={styles.navChevron} />
+              </NavLink>
+
+              {/* API CONFIGURATION */}
+              <p className={styles.sessionMailMiniLabel}>API CONFIGURATION</p>
+
+              <button
+                type="button"
+                className={`${styles.navItem} ${styles.sessionMailTreeToggle} ${
+                  location.pathname.startsWith("/admin/session-mails/apis")
+                    ? styles.sessionMailTreeActive
+                    : ""
+                }`}
+                onClick={() => setApiKeysExpanded((previous) => !previous)}
+                aria-expanded={apiKeysExpanded}
+              >
+                <span className={styles.navIcon}>
+                  <KeyRound size={18} strokeWidth={1.9} />
+                </span>
+
+                <span className={styles.navText}>API Keys</span>
+
+                <ChevronDown
+                  size={15}
+                  className={`${styles.sessionMailArrow} ${
+                    apiKeysExpanded ? styles.sessionMailArrowOpen : ""
+                  }`}
+                />
+              </button>
+
+              {apiKeysExpanded && (
+                <div className={`${styles.sessionMailChildren} flex flex-col`}>
+                  <NavLink
+                    to="/admin/session-mails/apis/view"
+                    onClick={() => setMobileOpen(false)}
+                    className={({ isActive }) =>
+                      `${styles.sessionMailChildLink} ${
+                        isActive ? styles.sessionMailChildActive : ""
+                      }`
+                    }
+                  >
+                    <Eye size={16} />
+                    View APIs
+                  </NavLink>
+
+                  <NavLink
+                    to="/admin/session-mails/apis/add"
+                    onClick={() => setMobileOpen(false)}
+                    className={({ isActive }) =>
+                      `${styles.sessionMailChildLink} ${
+                        isActive ? styles.sessionMailChildActive : ""
+                      }`
+                    }
+                  >
+                    <Plus size={16} />
+                    Add APIs
+                  </NavLink>
+
+                  <NavLink
+                    to="/admin/session-mails/apis/edit"
+                    onClick={() => setMobileOpen(false)}
+                    className={({ isActive }) =>
+                      `${styles.sessionMailChildLink} ${
+                        isActive ? styles.sessionMailChildActive : ""
+                      }`
+                    }
+                  >
+                    <FileCog size={16} />
+                    Edit APIs
+                  </NavLink>
+                </div>
+              )}
+
+              {/* ACCESS CONTROL */}
+              <p className={styles.sessionMailMiniLabel}>ACCESS CONTROL</p>
+
+              <NavLink
+                to="/admin/session-mails/permissions"
+                onClick={() => setMobileOpen(false)}
+                className={({ isActive }) =>
+                  `${styles.navItem} ${isActive ? styles.active : ""}`
+                }
+              >
+                <span className={styles.navIcon}>
+                  <ShieldCheck size={18} strokeWidth={1.9} />
+                </span>
+                <span className={styles.navText}>Team Permissions</span>
+                <ChevronRight size={15} className={styles.navChevron} />
+              </NavLink>
+
+              {/* EMAIL CONTENT */}
+              <p className={styles.sessionMailMiniLabel}>EMAIL CONTENT</p>
+
+              <button
+                type="button"
+                className={`${styles.navItem} ${styles.sessionMailTreeToggle} ${
+                  location.pathname.startsWith("/admin/session-mails/templates")
+                    ? styles.sessionMailTreeActive
+                    : ""
+                }`}
+                onClick={() => setTemplatesExpanded((previous) => !previous)}
+                aria-expanded={templatesExpanded}
+              >
+                <span className={styles.navIcon}>
+                  <FileText size={18} strokeWidth={1.9} />
+                </span>
+
+                <span className={styles.navText}>Email Templates</span>
+
+                <ChevronDown
+                  size={15}
+                  className={`${styles.sessionMailArrow} ${
+                    templatesExpanded ? styles.sessionMailArrowOpen : ""
+                  }`}
+                />
+              </button>
+
+              {templatesExpanded && (
+                <div className={styles.sessionMailChildren}>
+                  <NavLink
+                    to="/admin/session-mails/templates"
+                    onClick={() => setMobileOpen(false)}
+                    className={({ isActive }) =>
+                      `${styles.sessionMailChildLink} ${
+                        isActive ? styles.sessionMailChildActive : ""
+                      }`
+                    }
+                  >
+                    <Inbox size={16} />
+                    Edit Mail Body
+                  </NavLink>
+                </div>
+              )}
+
+              {/* DELIVERY OPERATIONS */}
+              <p className={styles.sessionMailMiniLabel}>DELIVERY OPERATIONS</p>
+
+              <NavLink
+                to="/admin/session-mails/queue"
+                onClick={() => setMobileOpen(false)}
+                className={({ isActive }) =>
+                  `${styles.navItem} ${isActive ? styles.active : ""}`
+                }
+              >
+                <span className={styles.navIcon}>
+                  <Activity size={18} strokeWidth={1.9} />
+                </span>
+                <span className={styles.navText}>Queue & Activity</span>
+                <ChevronRight size={15} className={styles.navChevron} />
+              </NavLink>
+            </section>
+          )}
+
           <p className={styles.navLabel}>SUPPORT</p>
           <NavLink
             to="/policies"

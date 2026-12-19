@@ -148,7 +148,7 @@
   letter-spacing: 0.18em;
   color: #83a894;
   padding: 0 12px;
-  margin: 0 0 7px;
+  margin: 14px 0 7px;
 }
 .navLabel:not(:first-child) {
   margin-top: 23px;
@@ -1057,4 +1057,146 @@
   width: 100%;
   height: 100%;
   place-items: center;
+}
+
+/* ============================================================================================================ */
+
+/* =========================================================
+   API & MAILS — MONGODB-STYLE SIDEBAR TREE
+   Uses the existing VELoop navigation design.
+========================================================= */
+
+.sessionMailSection {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sessionMailMiniLabel {
+  padding: 0 12px;
+  margin: 13px 0 3px;
+  color: #779987;
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: 0.15em;
+  line-height: 1.5;
+}
+
+/* Tree parent rows use the same design as regular nav rows */
+
+.sessionMailTreeToggle {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+
+.sessionMailTreeToggle:hover {
+  background: #ffffff0c;
+  color: #fff;
+}
+
+.sessionMailTreeActive {
+  color: #eff7eb;
+  background: #ffffff0a;
+}
+
+.sessionMailArrow {
+  flex: none;
+  opacity: 0.65;
+  transition: transform 180ms ease;
+}
+
+.sessionMailArrowOpen {
+  transform: rotate(180deg);
+}
+
+/* Indented child navigation */
+
+.sessionMailChildren {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 1px 0 5px 16px;
+  padding: 3px 0 3px 20px;
+  border-left: 1px solid #41634f;
+  animation: sessionMailTreeIn 160ms ease both;
+}
+
+.sessionMailChildLink {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: #afc4b7;
+  font-size: 10px;
+  font-weight: 550;
+  text-decoration: none;
+  transition:
+    background 150ms ease,
+    color 150ms ease;
+}
+
+/* .sessionMailChildLink::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  flex: 0 0 5px;
+  border-radius: 50%;
+  background: #6f927d;
+  transition:
+    background 150ms ease,
+    box-shadow 150ms ease;
+} */
+
+.sessionMailChildLink svg {
+  flex: none;
+  color: currentColor;
+}
+
+/* Hover */
+
+.sessionMailChildLink:hover {
+  background: #ffffff0c;
+  color: #ffffff;
+}
+
+/* Active route — same mint accent as other VELoop options */
+
+.sessionMailChildLink.sessionMailChildActive {
+  color: #183e2c;
+  background: var(--mint);
+  font-weight: 700;
+}
+
+.sessionMailChildLink.sessionMailChildActive::before {
+  background: #315a3d;
+  box-shadow: 0 0 0 3px #315a3d17;
+}
+
+/* Keyboard accessibility */
+
+.sessionMailTreeToggle:focus-visible,
+.sessionMailChildLink:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+
+/* Subtle expansion */
+
+@keyframes sessionMailTreeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }

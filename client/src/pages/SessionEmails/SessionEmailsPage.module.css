@@ -1,0 +1,68 @@
+.pendingPage,
+.notFound {
+  display: flex;
+  min-height: 360px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 30px;
+  border: 1px solid #e5eae3;
+  border-radius: 16px;
+  background: #fff;
+  text-align: center;
+}
+
+.pendingIcon {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  margin-bottom: 17px;
+  border-radius: 15px;
+  background: #edf6e7;
+  color: #58834e;
+}
+
+.pendingEyebrow {
+  color: #7c9580;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+}
+
+.pendingPage h1,
+.notFound h1 {
+  margin: 9px 0 0;
+  color: #203329;
+  font-family: Manrope, sans-serif;
+  font-size: 23px;
+  font-weight: 800;
+}
+
+.pendingPage p,
+.notFound p {
+  max-width: 430px;
+  margin: 9px 0 17px;
+  color: #859088;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.pendingPage a,
+.notFound a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: #174b38;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.pendingPage a:hover,
+.notFound a:hover {
+  background: #22664b;
+}

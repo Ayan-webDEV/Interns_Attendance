@@ -1,0 +1,908 @@
+.page {
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+  color: #25382c;
+}
+
+.pageHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 15px;
+}
+
+.eyebrow {
+  color: #6b896f;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+}
+
+.pageHeader h1 {
+  margin: 7px 0 0;
+  color: #1d2d22;
+  font-family: Manrope, sans-serif;
+  font-size: clamp(25px, 3vw, 31px);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+}
+
+.pageHeader p {
+  max-width: 650px;
+  margin: 7px 0 0;
+  color: #7e8a81;
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.primaryButton,
+.secondaryButton {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 13px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font-size: 10px;
+  font-weight: 750;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease,
+    transform 150ms ease;
+}
+
+.primaryButton {
+  background: #174b38;
+  color: #fff;
+}
+
+.primaryButton:hover:not(:disabled) {
+  background: #236448;
+  transform: translateY(-1px);
+}
+
+.secondaryButton {
+  border-color: #dfe7dc;
+  background: #fff;
+  color: #597361;
+}
+
+.secondaryButton:hover:not(:disabled) {
+  border-color: #b8cbb3;
+  background: #f6faf3;
+}
+
+.primaryButton:disabled,
+.secondaryButton:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.permissionBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 14px;
+  border: 1px solid #e2ebdc;
+  border-radius: 11px;
+  background: #f7faf4;
+}
+
+.permissionBanner > span {
+  display: grid;
+  width: 37px;
+  height: 37px;
+  flex: none;
+  place-items: center;
+  border-radius: 10px;
+  background: #eaf3e4;
+  color: #5b8252;
+}
+
+.permissionBanner strong {
+  color: #3d5b43;
+  font-size: 11px;
+}
+
+.permissionBanner p {
+  margin: 5px 0 0;
+  color: #819081;
+  font-size: 9px;
+  line-height: 1.65;
+}
+
+.metricsGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.metric {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: center;
+  gap: 5px 9px;
+  padding: 13px;
+  border: 1px solid #e5ebe3;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+.metric svg {
+  grid-row: span 2;
+  color: #648563;
+}
+
+.metric > span {
+  overflow-wrap: anywhere;
+  color: #89948c;
+  font-size: 9px;
+}
+
+.metric > strong {
+  color: #2f4937;
+  font-family: Manrope, sans-serif;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.panel {
+  overflow: hidden;
+  border: 1px solid #e4eae2;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 19px 15px;
+}
+
+.panelHeader h2 {
+  margin: 0;
+  color: #304436;
+  font-family: Manrope, sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.panelHeader p {
+  margin: 5px 0 0;
+  color: #88938b;
+  font-size: 9px;
+  line-height: 1.6;
+}
+
+.countBadge {
+  flex: none;
+  padding: 5px 9px;
+  border: 1px solid #e3ebe0;
+  border-radius: 20px;
+  background: #f7faf4;
+  color: #638060;
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.toolbar {
+  display: flex;
+  gap: 10px;
+  padding: 0 19px 15px;
+}
+
+.searchBox {
+  display: flex;
+  height: 38px;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  padding: 0 11px;
+  border: 1px solid #e3eae1;
+  border-radius: 9px;
+  background: #fcfdfb;
+  color: #829087;
+}
+
+.searchBox:focus-within {
+  border-color: #91b786;
+  box-shadow: 0 0 0 3px #a5c79a20;
+}
+
+.searchBox input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #354b3b;
+  font-size: 10px;
+}
+
+.searchBox input::placeholder {
+  color: #a0aaa2;
+}
+
+.statusSelect {
+  width: 140px;
+  height: 38px;
+  flex: none;
+  padding: 0 10px;
+  border: 1px solid #e3eae1;
+  border-radius: 9px;
+  outline: 0;
+  background: #fff;
+  color: #526559;
+  font-size: 10px;
+}
+
+.apiList {
+  padding: 0 19px;
+}
+
+.apiCard {
+  padding: 17px 0;
+  border-top: 1px solid #edf0eb;
+}
+
+.apiCardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.apiIdentity {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 11px;
+}
+
+.apiIcon {
+  display: grid;
+  width: 39px;
+  height: 39px;
+  flex: none;
+  place-items: center;
+  border-radius: 11px;
+  background: #edf6e8;
+  color: #56824d;
+}
+
+.apiIdentity > div {
+  min-width: 0;
+}
+
+.titleLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.titleLine h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: #314638;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.apiNumber {
+  display: block;
+  margin-top: 5px;
+  color: #8d9990;
+  font-size: 9px;
+}
+
+.activeBadge,
+.inactiveBadge {
+  padding: 4px 7px;
+  border-radius: 20px;
+  font-size: 8px;
+  font-weight: 750;
+}
+
+.activeBadge {
+  background: #edf7e8;
+  color: #548049;
+}
+
+.inactiveBadge {
+  background: #fff0ed;
+  color: #bd5d4e;
+}
+
+.cardActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.editableBadge,
+.readOnlyBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+  border-radius: 20px;
+  font-size: 8px;
+  font-weight: 750;
+}
+
+.editableBadge {
+  background: #edf7e8;
+  color: #58834f;
+}
+
+.readOnlyBadge {
+  background: #f1f3f0;
+  color: #8a968e;
+}
+
+.deleteButton {
+  display: inline-flex;
+  min-height: 31px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  border: 1px solid #efd9d4;
+  border-radius: 8px;
+  background: #fff;
+  color: #b45c4e;
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.deleteButton:hover:not(:disabled) {
+  border-color: #e4b5ab;
+  background: #fff4f1;
+}
+
+.deleteButton:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.fieldsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 15px;
+}
+
+.fieldRow {
+  display: flex;
+  min-width: 0;
+  min-height: 83px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 9px;
+  padding: 11px;
+  border: 1px solid #edf0eb;
+  border-radius: 9px;
+  background: #fbfcfa;
+}
+
+.fieldInformation {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.fieldLabel {
+  color: #8b968d;
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.fieldValue {
+  overflow-wrap: anywhere;
+  color: #465c4b;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.activeValue,
+.inactiveValue {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.activeValue {
+  color: #5b874f;
+}
+
+.inactiveValue {
+  color: #bf6152;
+}
+
+.editFieldButton {
+  display: inline-flex;
+  min-height: 27px;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 0 7px;
+  border: 1px solid #e1e9dd;
+  border-radius: 7px;
+  background: #fff;
+  color: #57775a;
+  font-size: 8px;
+  font-weight: 750;
+}
+
+.editFieldButton:hover {
+  border-color: #b3cbaa;
+  background: #f4f9f0;
+}
+
+.lockedField {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: #a0aaa1;
+  font-size: 8px;
+}
+
+.editorArea {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fieldInput {
+  width: 100%;
+  min-width: 0;
+  height: 35px;
+  padding: 0 9px;
+  border: 1px solid #b5cdb0;
+  border-radius: 7px;
+  outline: 0;
+  background: #fff;
+  color: #38503d;
+  font-size: 9px;
+}
+
+.fieldInput:focus {
+  border-color: #83a977;
+  box-shadow: 0 0 0 2px #9fc39720;
+}
+
+.inputWithAction {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  border: 1px solid #b5cdb0;
+  border-radius: 7px;
+  background: #fff;
+}
+
+.inputWithAction .fieldInput {
+  border: 0;
+  box-shadow: none;
+}
+
+.inputAction {
+  display: grid;
+  width: 29px;
+  height: 29px;
+  flex: none;
+  place-items: center;
+  color: #758878;
+}
+
+.editorActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.saveFieldButton,
+.cancelFieldButton {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: 8px;
+  font-weight: 750;
+}
+
+.saveFieldButton {
+  background: #eaf4e4;
+  color: #4f794a;
+}
+
+.saveFieldButton:hover:not(:disabled) {
+  background: #deedda;
+}
+
+.cancelFieldButton {
+  border-color: #e2e7e0;
+  background: #fff;
+  color: #7d8b80;
+}
+
+.cancelFieldButton:hover:not(:disabled) {
+  background: #f2f4f0;
+}
+
+.saveFieldButton:disabled,
+.cancelFieldButton:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.secretHint {
+  color: #879488;
+  font-size: 8px;
+  line-height: 1.5;
+}
+
+.apiFooter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 13px;
+  margin-top: 13px;
+  padding-top: 11px;
+  border-top: 1px solid #eef1ec;
+}
+
+.apiFooter span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #87938a;
+  font-size: 8px;
+}
+
+.panelFooter {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 19px;
+  border-top: 1px solid #edf0eb;
+  background: #fcfdfb;
+}
+
+.panelFooter span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #819083;
+  font-size: 9px;
+}
+
+.panelFooter a {
+  color: #47764d;
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.panelFooter a:hover {
+  text-decoration: underline;
+}
+
+.emptyState {
+  display: flex;
+  min-height: 230px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 25px;
+  color: #66836a;
+  text-align: center;
+}
+
+.emptyState h3 {
+  margin: 11px 0 0;
+  color: #405744;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.emptyState p {
+  margin: 7px 0 14px;
+  color: #8d9990;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.errorBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px;
+  border: 1px solid #efd0c9;
+  border-radius: 10px;
+  background: #fff5f2;
+  color: #b45a4c;
+}
+
+.errorBanner > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.errorBanner > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.errorBanner strong {
+  font-size: 10px;
+}
+
+.errorBanner p {
+  margin: 5px 0 0;
+  color: #99675f;
+  font-size: 9px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.errorBanner button {
+  flex: none;
+  padding: 6px 9px;
+  border: 1px solid #ebc8c0;
+  border-radius: 7px;
+  background: #fff;
+  color: #a65042;
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.loadingState {
+  display: flex;
+  min-height: 330px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #4f7355;
+  text-align: center;
+}
+
+.loadingState strong {
+  margin-top: 13px;
+  font-size: 12px;
+}
+
+.loadingState p {
+  margin-top: 6px;
+  color: #8a968d;
+  font-size: 10px;
+}
+
+.spin {
+  animation: spin 0.85s linear infinite;
+}
+
+/* DELETE CONFIRMATION */
+
+.modalBackdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  padding: 20px;
+  background: rgb(12 28 19 / 55%);
+  backdrop-filter: blur(4px);
+}
+
+.deleteModal {
+  position: relative;
+  width: min(100%, 440px);
+  padding: 23px;
+  border: 1px solid #eee1dc;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 22px 70px rgb(0 0 0 / 20%);
+  animation: modalIn 160ms ease both;
+}
+
+.deleteIcon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 12px;
+  background: #fff0ec;
+  color: #c05c4d;
+}
+
+.modalClose {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 8px;
+  color: #88948b;
+}
+
+.modalClose:hover {
+  background: #f3f5f1;
+}
+
+.deleteModal h2 {
+  margin: 16px 0 0;
+  color: #3c443d;
+  font-family: Manrope, sans-serif;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.deleteModal > p {
+  margin: 8px 0 15px;
+  color: #808c83;
+  font-size: 10px;
+  line-height: 1.65;
+}
+
+.deleteModal > p strong {
+  color: #536356;
+}
+
+.deleteWarning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 11px;
+  border: 1px solid #f0ded5;
+  border-radius: 9px;
+  background: #fff9f5;
+  color: #b86c4e;
+}
+
+.deleteWarning svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.deleteWarning span {
+  color: #956f5d;
+  font-size: 9px;
+  line-height: 1.65;
+}
+
+.modalActions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 17px;
+}
+
+.deleteConfirmButton {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 11px;
+  border: 1px solid #b54e41;
+  border-radius: 8px;
+  background: #bd5547;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.deleteConfirmButton:hover:not(:disabled) {
+  background: #a94438;
+}
+
+.deleteConfirmButton:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.99);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 1000px) {
+  .metricsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .headerActions {
+    width: 100%;
+  }
+
+  .headerActions > * {
+    flex: 1;
+  }
+
+  .panelHeader {
+    padding: 15px 13px 12px;
+  }
+
+  .toolbar {
+    flex-direction: column;
+    padding: 0 13px 13px;
+  }
+
+  .statusSelect {
+    width: 100%;
+  }
+
+  .apiList {
+    padding: 0 13px;
+  }
+
+  .fieldsGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fieldRow {
+    min-height: 76px;
+  }
+
+  .panelFooter {
+    padding: 12px 13px;
+  }
+
+  .modalActions {
+    flex-direction: column-reverse;
+  }
+
+  .modalActions > button {
+    width: 100%;
+  }
+}
