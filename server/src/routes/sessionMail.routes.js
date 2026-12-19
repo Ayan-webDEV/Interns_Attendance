@@ -460,55 +460,55 @@ router.get(
         .limit(6)
         .select("action actorEmail targetType targetId createdAt")
         .lean(),
+
+      Counter.findById("session-mail-worker-heartbeat").lean(),
     ]);
-    (Counter.findById("session-mail-worker-heartbeat").lean(),
-      res.json({
-        success: true,
 
-        isCEO: isSessionMailCEO(req.user),
+    res.json({
+      success: true,
 
-        totalApis,
-        activeApis,
+      isCEO: isSessionMailCEO(req.user),
 
-        worker: {
-          lastSeenAt: workerHeartbeat?.value
-            ? new Date(workerHeartbeat.value)
-            : null,
+      totalApis,
+      activeApis,
 
-          connected: Boolean(
-            workerHeartbeat?.value &&
-            Date.now() - Number(workerHeartbeat.value) <= 3 * 60 * 1000,
-          ),
-        },
+      worker: {
+        lastSeenAt: workerHeartbeat?.value
+          ? new Date(Number(workerHeartbeat.value))
+          : null,
 
-        senderName: String(
-          process.env.SESSION_MAIL_SENDER_NAME || "VELoop CO.",
+        connected: Boolean(
+          workerHeartbeat?.value &&
+          Date.now() - Number(workerHeartbeat.value) <= 3 * 60 * 1000,
         ),
+      },
 
-        queue: {
-          queued: queuedEmails,
-          sending: sendingEmails,
-          failed: failedEmails,
-          sentLast24Hours,
-        },
+      senderName: String(process.env.SESSION_MAIL_SENDER_NAME || "VELoop CO."),
 
-        permissions: myGrants.map((grant) => ({
-          permissionType: grant.permissionType,
-          apiNumbers: grant.apiNumbers || [],
-          allApis: !grant.apiNumbers?.length,
-          grantedByEmail: grant.grantedByEmail,
-          expiresAt: grant.expiresAt,
-        })),
+      queue: {
+        queued: queuedEmails,
+        sending: sendingEmails,
+        failed: failedEmails,
+        sentLast24Hours,
+      },
 
-        recentActivity: recentActivity.map((item) => ({
-          id: String(item._id),
-          action: item.action,
-          actorEmail: item.actorEmail || "",
-          targetType: item.targetType || "",
-          targetId: item.targetId || "",
-          createdAt: item.createdAt,
-        })),
-      }));
+      permissions: myGrants.map((grant) => ({
+        permissionType: grant.permissionType,
+        apiNumbers: grant.apiNumbers || [],
+        allApis: !grant.apiNumbers?.length,
+        grantedByEmail: grant.grantedByEmail,
+        expiresAt: grant.expiresAt,
+      })),
+
+      recentActivity: recentActivity.map((item) => ({
+        id: String(item._id),
+        action: item.action,
+        actorEmail: item.actorEmail || "",
+        targetType: item.targetType || "",
+        targetId: item.targetId || "",
+        createdAt: item.createdAt,
+      })),
+    });
   }),
 );
 
