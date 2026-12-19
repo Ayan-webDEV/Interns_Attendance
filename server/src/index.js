@@ -8,6 +8,8 @@ import rateLimit from "express-rate-limit";
 
 import { connectDB } from "./config/db.js";
 
+import { connectSessionMailDB } from "./config/sessionMailDb.js";
+
 import authRoutes from "./routes/auth.routes.js";
 import groupRoutes from "./routes/group.routes.js";
 import lorRoutes from "./routes/lor.routes.js";
@@ -17,6 +19,7 @@ import {
   stopAssessmentEmailRotationScheduler,
 } from "./services/assessmentEmail.service.js";
 import attendanceRoutes from "./routes/attendance.routes.js";
+import sessionMailRoutes from "./routes/sessionMail.routes.js";
 import walletRoutes from "./routes/wallet.routes.js";
 import promoRoutes from "./routes/promo.routes.js";
 import adminRoutes from "./routes/admin.routes.js";
@@ -309,6 +312,8 @@ app.use("/api/promo-codes", promoRoutes);
 
 app.use("/api/admin", adminRoutes);
 
+app.use("/api/session-mails", sessionMailRoutes);
+
 app.use("/api/notifications", notificationRoutes);
 
 /* -------------------------------------------------------------------------- */
@@ -416,6 +421,43 @@ async function startServer() {
 
     console.log("[AttendanceAPI] Database connection established.");
 
+    // <<<<<<< HEAD
+    // =======
+    // Dedicated session-mail database.
+    try {
+      await connectSessionMailDB();
+
+      console.log("[SessionMailDB] Initialization completed.");
+    } catch (error) {
+      console.error("[SessionMailDB] Feature unavailable:", error.message);
+
+      // Do not stop the existing attendance application.
+    }
+
+    // Initialize the separate Session Mail database.
+    // A session-mail database failure must not bring down attendance services.
+    try {
+      const sessionMailConnection = await connectSessionMailDB();
+
+      if (sessionMailConnection) {
+        console.log("[AttendanceAPI] Session Mail database initialized.");
+      } else {
+        console.warn(
+          "[AttendanceAPI] Session Mail features are currently disabled.",
+        );
+      }
+    } catch (sessionMailError) {
+      console.error(
+        "[AttendanceAPI] Session Mail database initialization failed:",
+        sessionMailError.message,
+      );
+
+      console.warn(
+        "[AttendanceAPI] Continuing without Session Mail functionality.",
+      );
+    }
+
+    // >>>>>>> 7d874bf (Add session mail delivery worker endpoint)
     // Keep assessment email counters aligned with the daily 05:31 IST reset.
     startAssessmentEmailRotationScheduler();
 
