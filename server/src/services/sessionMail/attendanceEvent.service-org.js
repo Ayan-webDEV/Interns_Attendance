@@ -2,6 +2,7 @@ import Attendance from "../../models/Attendance.js";
 import User from "../../models/User.js";
 
 import { enqueueSessionMail } from "./queue.service.js";
+import { buildInternshipProgressSnapshot } from "./progressSnapshot.service.js";
 
 const MANUAL_ADDITION_TAG = "manual_admin_addition";
 
@@ -64,6 +65,7 @@ function buildTemplateData(user, attendance, stats = {}) {
     user.group && typeof user.group === "object" ? user.group.name || "" : "";
 
   return {
+    ...stats,
     internName: user.name || "Intern",
     internId: user.internId || "",
     internEmail: user.email || "",
@@ -87,8 +89,13 @@ function buildTemplateData(user, attendance, stats = {}) {
 
 async function loadEligibleIntern(internId) {
   const user = await User.findById(internId)
-    .select("_id name email internId role status offerSentStatus domain group")
-    .populate("group", "name durationDays")
+    .select(
+      "_id name email internId role status offerSentStatus domain group internshipStartDate offerDuration",
+    )
+    .populate(
+      "group",
+      "name durationDays actualStartDate plannedStartDate actualEndDate",
+    )
     .lean();
 
   if (!user || user.role !== "intern") {
@@ -252,10 +259,19 @@ async function processAttendanceEvent({ internId, attendanceId, trigger }) {
     }
   }
 
+  const progressSnapshot = buildInternshipProgressSnapshot({
+    user,
+    group: user.group,
+    records: timeline,
+    throughAttendance: currentAttendance,
+    now: new Date(),
+  });
+
   const stats = {
     missedCount,
     consecutiveMissedCount,
     attendanceStreak,
+    ...progressSnapshot,
   };
 
   const result = {

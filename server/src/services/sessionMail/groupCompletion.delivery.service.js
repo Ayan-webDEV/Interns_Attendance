@@ -9,6 +9,10 @@ import {
   getInternDashboardUrl,
   COMPLETION_POLICY_LINKS,
 } from "./completionLinks.js";
+import {
+  buildSessionMailSupportMailto,
+  getSessionMailSupportEmail,
+} from "./supportContact.js";
 
 const MANUAL_ADDITION_TAG = "manual_admin_addition";
 const TEMPLATE_KEY = "internship_completed";
@@ -27,7 +31,7 @@ const COMPLETION_EMAIL_REVISION = "v3";
 
 //   policiesUrl: "https://www.veloopconsultancy.com/policies",
 
-//   contactAdminUrl: "mailto:velooprewardsofficial@gmail.com",
+//   contactAdminUrl: configured through SESSION_MAIL_SUPPORT_EMAIL,
 // });
 
 const ATTENDED_STATUSES = new Set(["approved", "admin_corrected_present"]);
@@ -254,9 +258,27 @@ function buildCompletionTemplateData({ intern, group, records }) {
 
     policyUrl: "https://www.veloopconsultancy.com/policies",
 
-    contactAdminUrl: "mailto:velooprewardsofficial@gmail.com",
-
-    supportUrl: "mailto:velooprewardsofficial@gmail.com",
+    contactAdminEmail: getSessionMailSupportEmail(),
+    contactAdminUrl: buildSessionMailSupportMailto({
+      templateKey: TEMPLATE_KEY,
+      templateData: {
+        internName,
+        internId: String(intern.internId || "Not available"),
+        domain: String(intern.domain || "Not specified"),
+        groupName,
+      },
+      introMessage:
+        "I need assistance regarding my internship completion, certification or attendance details.",
+    }),
+    supportUrl: buildSessionMailSupportMailto({
+      templateKey: TEMPLATE_KEY,
+      templateData: {
+        internName,
+        internId: String(intern.internId || "Not available"),
+        domain: String(intern.domain || "Not specified"),
+        groupName,
+      },
+    }),
 
     companyName: "VELoop Rewards",
     testMode: false,

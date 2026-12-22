@@ -1,4 +1,10 @@
 import { decryptSecret } from "./crypto.service.js";
+import User from "../../models/User.js";
+import Attendance from "../../models/Attendance.js";
+import {
+  buildInternshipProgressSnapshot,
+  normalizeDateKey,
+} from "./progressSnapshot.service.js";
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -595,7 +601,6 @@ function renderInternshipCompletionDetails(data = {}) {
     ["WhatsApp Group Name", data.whatsappGroupName || data.groupName],
 
     ["WhatsApp Group Code", data.whatsappGroupCode || data.groupCode],
-    ["Work Mode", data.workMode || "Not specified"],
     ["Internship Start Date", data.internshipStartDate],
     [
       "Internship Completion Date",
@@ -604,13 +609,6 @@ function renderInternshipCompletionDetails(data = {}) {
     ["Internship Duration", data.internshipDuration || data.durationLabel],
     ["Total Attended Sessions", attended],
     ["Total Missed Sessions", missed],
-    // [
-    //   "Missed Session Details",
-    //   data.missedSessionDetails ||
-    //     (missed > 0
-    //       ? "Session details unavailable"
-    //       : "No missed sessions recorded"),
-    // ],
     ["Pending Approval Sessions", pending],
     ["Total Sessions Conducted", total],
     ["Overall Attendance", `${percentage.toFixed(2)}%`],
@@ -636,8 +634,6 @@ function renderInternshipCompletionDetails(data = {}) {
             color:#263c2d;
             font-size:13px;
             font-weight:700;
-            white-space:normal;
-            overflow-wrap:anywhere;
           ">
             ${esc(value)}
           </td>
@@ -901,15 +897,91 @@ function renderInternshipCompletionDetails(data = {}) {
   `;
 }
 
+function renderInternshipProgressDetails(data = {}) {
+  const safeLabel = (value) => escapeHtml(value ?? "Not available");
+  const safeCount = (value) => {
+    const number = Number(value);
+    return Number.isFinite(number) && number >= 0
+      ? String(Math.floor(number))
+      : "Not available";
+  };
+
+  const attended = safeCount(data.totalAttendedSessions);
+  const missed = safeCount(data.totalMissedSessions);
+  const pending = safeCount(data.totalPendingSessions);
+  const conducted = safeCount(data.totalSessionsConducted);
+  const percentageValue = Number(data.overallAttendancePercentage);
+  const percentage = Number.isFinite(percentageValue) && percentageValue >= 0
+    ? `${percentageValue.toFixed(2)}%`
+    : "Not available";
+
+  const remaining = data.sessionsRemaining ?? data.remainingSessions;
+  const duration =
+    data.internshipDurationLabel ||
+    data.internshipDuration ||
+    data.durationLabel ||
+    "Not available";
+  const daysLeft =
+    data.internshipDaysRemainingLabel ||
+    (Number.isFinite(Number(data.internshipDaysRemaining))
+      ? `${Math.max(0, Number(data.internshipDaysRemaining))} calendar days`
+      : "Not available");
+
+  const rows = [
+    ["Total Sessions Conducted", conducted],
+    ["Total Planned Sessions", data.totalPlannedSessions === null || data.totalPlannedSessions === undefined ? "Not available" : safeCount(data.totalPlannedSessions)],
+    ["Sessions Attended", attended],
+    ["Sessions Missed", missed],
+    ["Sessions Pending Approval", pending],
+    ["Overall Attendance", percentage],
+    ["Sessions Remaining", remaining === null || remaining === undefined ? "Not available" : safeCount(remaining)],
+    ["Internship Duration", duration],
+    ["Internship Days Remaining", daysLeft],
+    ["Internship End Date", data.internshipEndDate || "Not available"],
+  ];
+
+  const tableRows = rows.map(([label, value]) => `
+    <tr>
+      <td style="padding:10px 11px;border-bottom:1px solid #e8eee8;color:#68756c;font-size:12px;">
+        ${safeLabel(label)}
+      </td>
+      <td style="padding:10px 11px;border-bottom:1px solid #e8eee8;text-align:right;color:#263c2d;font-size:12px;font-weight:700;">
+        ${safeLabel(value)}
+      </td>
+    </tr>
+  `).join("");
+
+  return `
+    <div style="margin:22px 0;padding:17px;border:1px solid #e0e8df;border-radius:11px;background:#fbfdfb;font-family:Arial,Helvetica,sans-serif;">
+      <h2 style="margin:0 0 12px;color:#24573b;font-size:16px;line-height:1.4;">
+        Your Attendance &amp; Internship Progress
+      </h2>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;background:#ffffff;">
+        ${tableRows}
+      </table>
+      <p style="margin:12px 0 0;color:#7b877c;font-size:10px;line-height:1.6;">
+        Attendance percentage is calculated as attended sessions divided by sessions with a recorded status. Pending approval sessions are shown separately and are not counted as attended.
+      </p>
+    </div>
+  `;
+}
+
 export function renderSessionMail(template, templateData = {}) {
   if (!template || !template.isActive) {
     throw new Error("The selected email template is missing or inactive.");
   }
 
-  const completionDetailsHtml =
-    template.templateKey === "internship_completed"
-      ? renderInternshipCompletionDetails(templateData)
-      : "";
+  const isCompletionEmail = template.templateKey === "internship_completed";
+
+  const completionDetailsHtml = isCompletionEmail
+    ? renderInternshipCompletionDetails(templateData)
+    : "";
+
+  // Every non-completion session mail receives the same profile-specific
+  // attendance and internship progress section.
+  const progressDetailsHtml = isCompletionEmail
+    ? ""
+    : renderInternshipProgressDetails(templateData);
 
   const fields = template.fields || {};
   const design = template.design || {};
@@ -1125,6 +1197,7 @@ export function renderSessionMail(template, templateData = {}) {
               }
 
               ${ctaHtml}
+              ${progressDetailsHtml}
               ${completionDetailsHtml}
 
               ${
@@ -1165,6 +1238,75 @@ export function renderSessionMail(template, templateData = {}) {
 }
 
 /**
+ * Older queue items may have been created before the progress snapshot was
+ * added to templateData. Enrich only those legacy items at send time; new
+ * queue items keep the point-in-time snapshot captured by the event service.
+ */
+async function ensureProgressTemplateData(queueItem, templateData) {
+  const requiredKeys = [
+    "totalSessionsConducted",
+    "totalAttendedSessions",
+    "totalMissedSessions",
+    "totalPendingSessions",
+    "overallAttendancePercentage",
+    "sessionsRemaining",
+    "internshipDurationLabel",
+    "internshipDaysRemaining",
+  ];
+
+  const alreadyHasSnapshot = requiredKeys.every((key) =>
+    Object.prototype.hasOwnProperty.call(templateData, key),
+  );
+
+  if (alreadyHasSnapshot || !queueItem?.internId) return templateData;
+
+  const user = await User.findById(queueItem.internId)
+    .select(
+      "_id name email internId domain group internshipStartDate offerDuration",
+    )
+    .populate(
+      "group",
+      "name durationDays actualStartDate plannedStartDate actualEndDate",
+    )
+    .lean();
+
+  if (!user) return templateData;
+
+  const todayKey = normalizeDateKey(new Date());
+  const records = await Attendance.find({
+    intern: user._id,
+    dateKey: { $lte: todayKey },
+  })
+    .select("dateKey sessionNumber status autoGenerated")
+    .sort({ dateKey: 1, sessionNumber: 1 })
+    .lean();
+
+  const sessionDate = normalizeDateKey(templateData.sessionDate);
+  const sessionNumber = Number(templateData.sessionNumber);
+  const throughAttendance = sessionDate && [1, 2].includes(sessionNumber)
+    ? { dateKey: sessionDate, sessionNumber }
+    : null;
+
+  const progress = buildInternshipProgressSnapshot({
+    user,
+    group: user.group,
+    records,
+    throughAttendance,
+    now: new Date(),
+  });
+
+  return {
+    ...templateData,
+    internName: templateData.internName || user.name || "Intern",
+    internId: templateData.internId || user.internId || "",
+    domain: templateData.domain || user.domain || "General",
+    groupName:
+      templateData.groupName || user.group?.name || "",
+    ...progress,
+  };
+}
+
+/**
  * Sends one queued message using the already-reserved API record.
  * The API key is decrypted only for the outgoing provider request.
  */
@@ -1195,43 +1337,54 @@ export async function sendBrevoEmail({ api, queueItem, template }) {
         }
       : template;
 
-  const templateData =
+  let templateData =
     queueItem?.templateData && typeof queueItem.templateData === "object"
       ? queueItem.templateData
       : {};
 
+  if (queuedTemplateKey && queuedTemplateKey !== "internship_completed") {
+    templateData = await ensureProgressTemplateData(queueItem, templateData);
+  }
+
   const rendered = renderSessionMail(templateForRender, templateData);
 
-  if (queuedTemplateKey === "internship_completed") {
-    console.info("[SessionMail] COMPLETION_RENDERER_DETAILS_V4", {
-      queueId: String(queueItem?._id || "unknown"),
-      htmlLength: rendered.htmlContent.length,
-      summaryIncluded: rendered.htmlContent.includes("Your Internship Summary"),
-      policySectionIncluded: rendered.htmlContent.includes(
-        "Important Internship Policies",
-      ),
-      progressSectionIncluded: rendered.htmlContent.includes(
-        "Track Your Overall Progress",
-      ),
-    });
+  if (queuedTemplateKey && queuedTemplateKey !== "internship_completed") {
+    const requiredProgressSections = [
+      "Your Attendance &amp; Internship Progress",
+      "Total Sessions Conducted",
+      "Total Planned Sessions",
+      "Sessions Attended",
+      "Sessions Missed",
+      "Sessions Pending Approval",
+      "Overall Attendance",
+      "Sessions Remaining",
+      "Internship Duration",
+      "Internship Days Remaining",
+    ];
+
+    const missingProgressSections = requiredProgressSections.filter(
+      (section) => !rendered.htmlContent.includes(section),
+    );
+
+    if (missingProgressSections.length) {
+      throw new Error(
+        `Session progress rendering failed; missing required sections: ${missingProgressSections.join(", ")}. No email was sent.`,
+      );
+    }
   }
 
   if (queuedTemplateKey === "internship_completed") {
     const requiredSections = [
       "Your Internship Summary",
-      "Intern Name",
       "Intern ID",
       "Internship Domain",
       "Internship Group",
-      "WhatsApp Group Name",
       "WhatsApp Group Code",
-      "Work Mode",
       "Internship Start Date",
       "Internship Completion Date",
       "Internship Duration",
       "Total Attended Sessions",
       "Total Missed Sessions",
-      // "Missed Session Details",
       "Pending Approval Sessions",
       "Total Sessions Conducted",
       "Overall Attendance",

@@ -4,6 +4,10 @@ import Attendance from "../../models/Attendance.js";
 
 import { getSessionMailModels } from "../../models/sessionMail/index.js";
 import { enqueueSessionMail } from "./queue.service.js";
+import {
+  buildSessionMailSupportMailto,
+  getSessionMailSupportEmail,
+} from "./supportContact.js";
 
 const TEMPLATE_KEY = "internship_completed";
 
@@ -32,7 +36,7 @@ const POLICY_URLS = Object.freeze({
   mail: "https://www.veloopconsultancy.com/policies",
 });
 
-const CONTACT_EMAIL = "velooprewardsofficial@gmail.com";
+
 
 function getDateKey(date) {
   return new Intl.DateTimeFormat("en-CA", {
@@ -95,29 +99,17 @@ function formatDate(value) {
 }
 
 function buildContactAdminUrl({ name, internId, groupName }) {
-  const subject = `Internship completion query - ${internId}`;
-
-  const body = [
-    "Hello VELoop Rewards Admin,",
-    "",
-    "I have completed my internship and would like assistance.",
-    "",
-    `Name: ${name}`,
-    `Intern ID: ${internId}`,
-    `Group: ${groupName}`,
-    "",
-    "Please help me with my query.",
-    "",
-    "Thank you.",
-  ].join("\n");
-
-  return (
-    `mailto:${CONTACT_EMAIL}` +
-    `?subject=${encodeURIComponent(subject)}` +
-    `&body=${encodeURIComponent(body)}`
-  );
+  return buildSessionMailSupportMailto({
+    templateKey: TEMPLATE_KEY,
+    templateData: {
+      internName: name,
+      internId,
+      groupName,
+    },
+    introMessage:
+      "I have completed my internship and would like assistance with certification or my internship records.",
+  });
 }
-
 async function ensureCompletionTemplate() {
   const { EmailTemplate } = getSessionMailModels();
 
@@ -149,7 +141,7 @@ async function ensureCompletionTemplate() {
           ctaUrl: "{{progressUrl}}",
 
           footer:
-            "Please retain this email for your records. For assistance, use the Contact Admin option below.",
+            "Please retain this email for your records. For assistance, use the Need Assistance button below.",
         },
 
         design: {
@@ -275,7 +267,7 @@ function buildTemplateData({ intern, group, summary, startDate }) {
     stipendPolicyUrl: POLICY_URLS.stipend,
     mailPolicyUrl: POLICY_URLS.mail,
 
-    contactAdminEmail: CONTACT_EMAIL,
+    contactAdminEmail: getSessionMailSupportEmail(),
 
     contactAdminUrl: buildContactAdminUrl({
       name: internName,

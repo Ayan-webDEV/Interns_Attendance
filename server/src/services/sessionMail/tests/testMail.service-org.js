@@ -15,6 +15,8 @@ import attendance32 from "./scenarios/attendance32.js";
 import attendance47 from "./scenarios/attendance47.js";
 import internshipHalfway from "./scenarios/internshipHalfway.js";
 import internshipCompleted from "./scenarios/internshipCompleted.js";
+import { getInternDashboardUrl } from "../completionLinks.js";
+import { buildInternshipProgressSnapshot } from "../progressSnapshot.service.js";
 
 import { ensureCompletionTemplate } from "../groupCompletion.service.js";
 
@@ -94,86 +96,13 @@ function maskEmail(email) {
   return `${visible}@${domain}`;
 }
 
-const TEST_DATE_FORMATTER = new Intl.DateTimeFormat("en-IN", {
-  timeZone: "Asia/Kolkata",
-  day: "2-digit",
-  month: "long",
-  year: "numeric",
-});
-
-/**
- * Parse a date value without allowing malformed scenario fixture data
- * to crash the Test Center preview/send endpoints.
- *
- * Supported values:
- * - Date objects / timestamps
- * - YYYY-MM-DD and YYYY/MM/DD (including ISO datetime strings)
- * - DD-MM-YYYY and DD/MM/YYYY (Indian date notation)
- * - Other date strings understood by the JavaScript Date parser
- */
-function parseTestDate(value) {
-  if (value instanceof Date) {
-    return Number.isNaN(value.getTime()) ? null : value;
-  }
-
-  if (typeof value === "number") {
-    const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime()) ? null : parsed;
-  }
-
-  if (typeof value !== "string") {
-    return null;
-  }
-
-  const raw = value.trim();
-  if (!raw) return null;
-
-  // Preserve the calendar date for dateKey values instead of applying
-  // timezone conversion to midnight and accidentally changing the day.
-  const ymd = raw.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:$|[T\s])/);
-  if (ymd) {
-    const year = Number(ymd[1]);
-    const month = Number(ymd[2]);
-    const day = Number(ymd[3]);
-    const parsed = new Date(Date.UTC(year, month - 1, day, 12));
-
-    if (
-      parsed.getUTCFullYear() === year &&
-      parsed.getUTCMonth() === month - 1 &&
-      parsed.getUTCDate() === day
-    ) {
-      return parsed;
-    }
-
-    return null;
-  }
-
-  // The application is India-based; interpret slash/dash dates as DD/MM/YYYY.
-  const dmy = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
-  if (dmy) {
-    const day = Number(dmy[1]);
-    const month = Number(dmy[2]);
-    const year = Number(dmy[3]);
-    const parsed = new Date(Date.UTC(year, month - 1, day, 12));
-
-    if (
-      parsed.getUTCFullYear() === year &&
-      parsed.getUTCMonth() === month - 1 &&
-      parsed.getUTCDate() === day
-    ) {
-      return parsed;
-    }
-
-    return null;
-  }
-
-  const parsed = new Date(raw);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
-}
-
-function formatDate(value, fallback = "Date unavailable") {
-  const parsed = parseTestDate(value);
-  return parsed ? TEST_DATE_FORMATTER.format(parsed) : fallback;
+function formatDate(date) {
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  }).format(date);
 }
 
 /* =========================================================
@@ -185,6 +114,47 @@ function formatDate(value, fallback = "Date unavailable") {
 
    It does not read real intern attendance records.
 ========================================================= */
+
+function buildSyntheticProgressRecords(templateKey, startDate) {
+  const profiles = {
+    missed_session_1: { attended: 4, missed: 1, pending: 0 },
+    missed_session_2: { attended: 4, missed: 2, pending: 0 },
+    missed_consecutive_4: { attended: 4, missed: 4, pending: 0 },
+    attendance_milestone_4: { attended: 4, missed: 0, pending: 0 },
+    attendance_milestone_15: { attended: 15, missed: 0, pending: 0 },
+    attendance_milestone_32: { attended: 32, missed: 0, pending: 0 },
+    attendance_milestone_47: { attended: 47, missed: 0, pending: 0 },
+    internship_halfway: { attended: 42, missed: 2, pending: 1 },
+  };
+
+  const counts = profiles[templateKey] || { attended: 8, missed: 1, pending: 1 };
+  const startKey = new Date(startDate).toISOString().slice(0, 10);
+  const [year, month, day] = startKey.split("-").map(Number);
+  const cursor = new Date(Date.UTC(year, month - 1, day));
+  const slots = [];
+  const required = counts.attended + counts.missed + counts.pending;
+
+  while (slots.length < required) {
+    if (cursor.getUTCDay() !== 0) {
+      const dateKey = cursor.toISOString().slice(0, 10);
+      slots.push({ dateKey, sessionNumber: 1 });
+      if (slots.length < required) {
+        slots.push({ dateKey, sessionNumber: 2 });
+      }
+    }
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+
+  return slots.map((slot, index) => ({
+    ...slot,
+    status:
+      index < counts.attended
+        ? "approved"
+        : index < counts.attended + counts.missed
+          ? "missed"
+          : "pending",
+  }));
+}
 
 function calculateTestAttendanceSummary(records = []) {
   const attendedStatuses = new Set(["approved", "admin_corrected_present"]);
@@ -225,39 +195,19 @@ function calculateTestAttendanceSummary(records = []) {
 
     // If duplicate test data exists for one slot,
     // the last record wins.
-    slots.set(`${dateKey}-${sessionNumber}`, {
-      dateKey,
-      sessionNumber,
-      status,
-    });
+    slots.set(`${dateKey}-${sessionNumber}`, status);
   }
 
   let attended = 0;
   let missed = 0;
   let pending = 0;
-  const missedSessionDetails = [];
 
-  for (const slot of slots.values()) {
-    if (attendedStatuses.has(slot.status)) {
+  for (const status of slots.values()) {
+    if (attendedStatuses.has(status)) {
       attended += 1;
-    } else if (missedStatuses.has(slot.status)) {
+    } else if (missedStatuses.has(status)) {
       missed += 1;
-      const rawDateKey = String(slot.dateKey || "").trim();
-      const parsedMissedDate = parseTestDate(rawDateKey);
-
-      if (!parsedMissedDate) {
-        console.warn(
-          "[SessionMailTest] Invalid missed-session dateKey; preserving raw value:",
-          { dateKey: rawDateKey, sessionNumber: slot.sessionNumber },
-        );
-      }
-
-      const dateLabel = parsedMissedDate
-        ? TEST_DATE_FORMATTER.format(parsedMissedDate)
-        : rawDateKey || "Date unavailable";
-
-      missedSessionDetails.push(`${dateLabel} - Session ${slot.sessionNumber}`);
-    } else if (pendingStatuses.has(slot.status)) {
+    } else if (pendingStatuses.has(status)) {
       pending += 1;
     }
   }
@@ -266,15 +216,16 @@ function calculateTestAttendanceSummary(records = []) {
 
   return {
     totalAttendedSessions: attended,
+
     totalMissedSessions: missed,
+
     totalPendingSessions: pending,
+
     totalSessionsConducted: total,
+
     overallAttendancePercentage: total
       ? Number(((attended / total) * 100).toFixed(2))
       : 0,
-    missedSessionDetails: missedSessionDetails.length
-      ? missedSessionDetails.join("; ")
-      : "No missed sessions recorded",
   };
 }
 
@@ -318,17 +269,7 @@ function buildScenarioData(scenario, recipient) {
    * email's attendance summary, not sent as template data.
    */
 
-  const { testAttendanceRecords = [], ...scenarioData } = rawScenarioData;
-
-  /*
-   * Calculate attendance statistics only for
-   * the internship completion scenario.
-   */
-
-  const testAttendanceSummary =
-    scenario?.templateKey === "internship_completed"
-      ? calculateTestAttendanceSummary(testAttendanceRecords)
-      : {};
+  const { testAttendanceRecords: suppliedTestAttendanceRecords = [], ...scenarioData } = rawScenarioData;
 
   /* =====================================================
      COMMON TEST DATA
@@ -337,6 +278,26 @@ function buildScenarioData(scenario, recipient) {
   const now = new Date();
 
   const internshipStart = new Date(now.getTime() - 45 * 24 * 60 * 60 * 1000);
+
+  // Every non-completion Test Center scenario gets its own synthetic
+  // attendance history so the preview shows the same progress section
+  // that the real delivery renderer will add to the email.
+  const testAttendanceRecords =
+    Array.isArray(suppliedTestAttendanceRecords) && suppliedTestAttendanceRecords.length
+      ? suppliedTestAttendanceRecords
+      : buildSyntheticProgressRecords(scenario?.templateKey, internshipStart);
+
+  const testAttendanceSummary = calculateTestAttendanceSummary(testAttendanceRecords);
+
+  const testProgressSnapshot = buildInternshipProgressSnapshot({
+    user: {
+      internshipStartDate: internshipStart,
+      offerDuration: "3 months",
+    },
+    group: { durationDays: 90 },
+    records: testAttendanceRecords,
+    now,
+  });
 
   const halfwayDate = now;
 
@@ -350,16 +311,8 @@ function buildScenarioData(scenario, recipient) {
      existing backend setup.
   ===================================================== */
 
-  // CLIENT_ORIGIN is a comma-separated CORS list, not one clickable URL.
-  const configuredDashboardUrl = String(
-    process.env.SESSION_MAIL_DASHBOARD_URL ||
-      "https://veloop-attendance.vercel.app/intern/dashboard",
-  ).trim();
-
-  const dashboardUrl =
-    configuredDashboardUrl && !configuredDashboardUrl.includes(",")
-      ? configuredDashboardUrl
-      : "https://veloop-attendance.vercel.app/intern/dashboard";
+  const dashboardUrl = getInternDashboardUrl();
+  const progressUrl = dashboardUrl;
 
   const supportUrl = String(
     process.env.SESSION_MAIL_SUPPORT_URL || dashboardUrl,
@@ -402,10 +355,6 @@ function buildScenarioData(scenario, recipient) {
     whatsappGroupCode: "QA-TEST-2026",
 
     groupCode: "QA-TEST-2026",
-
-    workMode: "Remote",
-
-    missedSessionDetails: "No missed sessions recorded",
 
     // Session details.
 
@@ -473,13 +422,12 @@ function buildScenarioData(scenario, recipient) {
 
     dashboardUrl,
 
-    progressUrl: dashboardUrl,
-
     progressDashboardUrl: dashboardUrl,
 
     trackProgressUrl: dashboardUrl,
 
-    ctaUrl: dashboardUrl,
+    progressUrl:
+      dashboardUrl || "https://veloopconsultancy.com/intern/dashboard",
 
     supportUrl,
 
@@ -507,6 +455,7 @@ function buildScenarioData(scenario, recipient) {
      */
 
     ...testAttendanceSummary,
+    ...testProgressSnapshot,
   };
 }
 
