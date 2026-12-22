@@ -604,13 +604,13 @@ function renderInternshipCompletionDetails(data = {}) {
     ["Internship Duration", data.internshipDuration || data.durationLabel],
     ["Total Attended Sessions", attended],
     ["Total Missed Sessions", missed],
-    [
-      "Missed Session Details",
-      data.missedSessionDetails ||
-        (missed > 0
-          ? "Session details unavailable"
-          : "No missed sessions recorded"),
-    ],
+    // [
+    //   "Missed Session Details",
+    //   data.missedSessionDetails ||
+    //     (missed > 0
+    //       ? "Session details unavailable"
+    //       : "No missed sessions recorded"),
+    // ],
     ["Pending Approval Sessions", pending],
     ["Total Sessions Conducted", total],
     ["Overall Attendance", `${percentage.toFixed(2)}%`],
@@ -1231,7 +1231,7 @@ export async function sendBrevoEmail({ api, queueItem, template }) {
       "Internship Duration",
       "Total Attended Sessions",
       "Total Missed Sessions",
-      "Missed Session Details",
+      // "Missed Session Details",
       "Pending Approval Sessions",
       "Total Sessions Conducted",
       "Overall Attendance",
