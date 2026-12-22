@@ -30,6 +30,8 @@ import {
   updateSessionMailTemplate,
 } from "../../services/sessionMailApi";
 
+import SessionMailPageSkeleton from "../shared/SessionMailSkeleton.jsx";
+
 import styles from "./SessionMailEditTemplates.module.css";
 
 const CATEGORY_LABELS = {
@@ -625,14 +627,8 @@ export default function SessionMailEditTemplates() {
     };
   };
 
-  if (loading) {
-    return (
-      <div className={styles.loadingState}>
-        <RefreshCw size={25} className={styles.spin} />
-        <strong>Loading email template library</strong>
-        <p>Fetching the saved content and edit permissions.</p>
-      </div>
-    );
+  if (loading && templates.length === 0) {
+    return <SessionMailPageSkeleton variant="templates" />;
   }
 
   return (

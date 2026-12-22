@@ -240,3 +240,51 @@ export async function retrySessionMailQueueItem(queueId) {
     body: {},
   });
 }
+
+// =========================================================
+// SESSION MAIL TEST CENTER
+// CEO-only backend endpoints
+// =========================================================
+
+export async function fetchSessionMailTestScenarios() {
+  return api("/session-mails/tests/scenarios", {
+    method: "GET",
+  });
+}
+
+export async function previewSessionMailTest(templateKey) {
+  return api("/session-mails/tests/preview", {
+    method: "POST",
+    body: {
+      templateKey,
+    },
+  });
+}
+
+export async function sendSessionMailTest(templateKey) {
+  return api("/session-mails/tests/send", {
+    method: "POST",
+    body: {
+      templateKey,
+    },
+  });
+}
+
+export async function sendAllSessionMailTests() {
+  return api("/session-mails/tests/send-all", {
+    method: "POST",
+    body: {},
+  });
+}
+
+export async function fetchSessionMailTestDelivery(queueId) {
+  return api(`/session-mails/tests/queue/${encodeURIComponent(queueId)}`, {
+    method: "GET",
+  });
+}
+
+export async function fetchSessionMailOverview() {
+  return api("/session-mails/overview", {
+    method: "GET",
+  });
+}

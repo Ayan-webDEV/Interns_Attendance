@@ -78,15 +78,848 @@ function safeHttpUrl(value, data) {
   }
 }
 
+function safeMailtoUrl(value) {
+  const candidate = String(value || "").trim();
+
+  if (!candidate) return "";
+
+  try {
+    const parsed = new URL(candidate);
+
+    if (
+      parsed.protocol !== "mailto:" ||
+      parsed.pathname.toLowerCase() !== "velooprewardsofficial@gmail.com"
+    ) {
+      return "";
+    }
+
+    return parsed.toString();
+  } catch {
+    return "";
+  }
+}
+
+// function renderInternshipCompletionDetails(data = {}) {
+//   const rows = [
+//     ["Intern Name", data.internName],
+//     ["Intern ID", data.internId],
+//     ["Internship Domain", data.internshipDomain || data.domain],
+//     ["Internship Group", data.groupName],
+//     ["Internship Start Date", data.internshipStartDate],
+
+//     ["Total Attended Sessions", data.totalAttendedSessions],
+//     ["Total Missed Sessions", data.totalMissedSessions],
+
+//     // Display pending records separately so the statistics remain transparent.
+//     ...(Number(data.totalPendingSessions || 0) > 0
+//       ? [["Pending Approval Sessions", data.totalPendingSessions]]
+//       : []),
+
+//     ["Total Sessions Conducted", data.totalSessionsConducted],
+
+//     [
+//       "Overall Attendance",
+//       `${Number(data.overallAttendancePercentage || 0).toFixed(2)}%`,
+//     ],
+//   ];
+
+//   const tableRows = rows
+//     .map(
+//       ([label, value]) => `
+//     <tr>
+//       <td style="
+//         padding:11px 12px;
+//         width:52%;
+//         border-bottom:1px solid #e9eee9;
+//         color:#68766d;
+//         font-size:13px;
+//       ">
+//         ${escapeHtml(label)}
+//       </td>
+
+//       <td style="
+//         padding:11px 12px;
+//         border-bottom:1px solid #e9eee9;
+//         color:#203d2e;
+//         font-size:13px;
+//         font-weight:700;
+//         text-align:right;
+//       ">
+//         ${escapeHtml(value ?? "—")}
+//       </td>
+//     </tr>
+//   `,
+//     )
+//     .join("");
+
+//   const certificationUrl = safeHttpUrl(data.certificationPolicyUrl, {});
+
+//   const stipendUrl = safeHttpUrl(data.stipendPolicyUrl, {});
+
+//   const mailPolicyUrl = safeHttpUrl(data.mailPolicyUrl, {});
+
+//   const contactUrl = safeMailtoUrl(data.contactAdminUrl);
+
+//   const policyLink = (label, url) =>
+//     url
+//       ? `
+//       <a
+//         href="${escapeHtml(url)}"
+//         target="_blank"
+//         rel="noopener noreferrer"
+//         style="
+//           display:inline-block;
+//           margin:5px 5px 5px 0;
+//           padding:8px 11px;
+//           border:1px solid #dce8df;
+//           border-radius:7px;
+//           background:#f4f8f5;
+//           color:#236344;
+//           font-size:11px;
+//           font-weight:700;
+//           text-decoration:none;
+//         "
+//       >
+//         ${escapeHtml(label)}
+//       </a>
+//     `
+//       : "";
+
+//   const contactAction = contactUrl
+//     ? `
+//       <a
+//         href="${escapeHtml(contactUrl)}"
+//         style="
+//           display:inline-block;
+//           margin-top:12px;
+//           padding:12px 19px;
+//           border-radius:8px;
+//           background:#ffffff;
+//           border:1px solid #176b4b;
+//           color:#176b4b;
+//           font-size:13px;
+//           font-weight:800;
+//           text-decoration:none;
+//         "
+//       >
+//         Contact Admin
+//       </a>
+//     `
+//     : `
+//       <p style="font-size:13px;color:#536174;">
+//         Contact Admin:
+//         ${escapeHtml("velooprewardsofficial@gmail.com")}
+//       </p>
+//     `;
+
+//   return `
+//     <div style="
+//       margin:24px 0;
+//       padding:19px;
+//       border:1px solid #e3ebe4;
+//       border-radius:11px;
+//       background:#fbfcfa;
+//     ">
+//       <h2 style="
+//         margin:0 0 13px;
+//         color:#1f4933;
+//         font-size:17px;
+//       ">
+//         Your Internship Summary
+//       </h2>
+
+//       <table
+//         role="presentation"
+//         width="100%"
+//         cellspacing="0"
+//         cellpadding="0"
+//         style="
+//           border-collapse:collapse;
+//           background:#ffffff;
+//           border:1px solid #edf0ed;
+//           border-radius:8px;
+//         "
+//       >
+//         ${tableRows}
+//       </table>
+
+//       <p style="
+//         margin:13px 0 0;
+//         color:#87948a;
+//         font-size:11px;
+//         line-height:1.6;
+//       ">
+//         Attendance statistics are calculated from the group's scheduled
+//         working sessions and the final recorded attendance statuses.
+//       </p>
+//     </div>
+
+//     <div style="
+//       margin:24px 0;
+//       padding:17px;
+//       border:1px solid #e3ebe4;
+//       border-radius:11px;
+//       background:#ffffff;
+//     ">
+//       <h3 style="
+//         margin:0 0 10px;
+//         color:#203d2e;
+//         font-size:15px;
+//       ">
+//         Important Internship Policies
+//       </h3>
+
+//       <p style="
+//         margin:0 0 9px;
+//         color:#718075;
+//         font-size:12px;
+//         line-height:1.6;
+//       ">
+//         Please review the relevant policies before submitting your
+//         certification response.
+//       </p>
+
+//       ${policyLink("Certification Policy", certificationUrl)}
+//       ${policyLink("Stipend Policy", stipendUrl)}
+//       ${policyLink("Email & Communication Policies", mailPolicyUrl)}
+
+//       <div style="
+//         margin-top:17px;
+//         padding-top:14px;
+//         border-top:1px solid #e9eee9;
+//       ">
+//         <h3 style="
+//           margin:0 0 5px;
+//           color:#203d2e;
+//           font-size:14px;
+//         ">
+//           Need assistance?
+//         </h3>
+
+//         <p style="
+//           margin:0;
+//           color:#718075;
+//           font-size:12px;
+//           line-height:1.6;
+//         ">
+//           Contact the VELoop Rewards administration team if you face
+//           any difficulty with the certification form or your completion
+//           details.
+//         </p>
+
+//         ${contactAction}
+//       </div>
+//     </div>
+//   `;
+// }
+
+function escapeCompletionHtml(value = "") {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+function safeCompletionHttpUrl(value) {
+  try {
+    const url = new URL(String(value || "").trim());
+
+    if (url.protocol !== "https:") {
+      return "";
+    }
+
+    return url.toString();
+  } catch {
+    return "";
+  }
+}
+
+function safeCompletionContactUrl() {
+  const subject = encodeURIComponent(
+    "Internship completion assistance - VELoop Rewards",
+  );
+
+  const body = encodeURIComponent(
+    [
+      "Hello VELoop Rewards Admin,",
+      "",
+      "I have completed my internship and need assistance regarding certification.",
+      "",
+      "Please help me with my query.",
+      "",
+      "Thank you.",
+    ].join("\n"),
+  );
+
+  return (
+    "mailto:velooprewardsofficial@gmail.com" +
+    `?subject=${subject}&body=${body}`
+  );
+}
+
+// function renderInternshipCompletionDetails(data = {}) {
+//   const rows = [
+//     ["Intern Name", data.internName],
+//     ["Intern ID", data.internId],
+//     ["Internship Domain", data.internshipDomain || data.domain],
+//     ["Internship Group", data.groupName],
+//     ["Internship Start Date", data.internshipStartDate],
+
+//     ["Total Attended Sessions", data.totalAttendedSessions],
+
+//     ["Total Missed Sessions", data.totalMissedSessions],
+
+//     ["Total Sessions Conducted", data.totalSessionsConducted],
+
+//     [
+//       "Overall Attendance",
+//       `${Number(data.overallAttendancePercentage || 0).toFixed(2)}%`,
+//     ],
+//   ];
+
+//   const tableRows = rows
+//     .map(
+//       ([label, value]) => `
+//       <tr>
+//         <td style="
+//           padding:11px 12px;
+//           width:52%;
+//           border-bottom:1px solid #e9eee9;
+//           color:#68766d;
+//           font-size:13px;
+//         ">
+//           ${escapeCompletionHtml(label)}
+//         </td>
+
+//         <td style="
+//           padding:11px 12px;
+//           border-bottom:1px solid #e9eee9;
+//           color:#203d2e;
+//           font-size:13px;
+//           font-weight:700;
+//           text-align:right;
+//         ">
+//           ${escapeCompletionHtml(value ?? "—")}
+//         </td>
+//       </tr>
+//     `,
+//     )
+//     .join("");
+
+//   const certificationUrl = safeCompletionHttpUrl(data.certificationPolicyUrl);
+
+//   const stipendUrl = safeCompletionHttpUrl(data.stipendPolicyUrl);
+
+//   const mailPolicyUrl = safeCompletionHttpUrl(data.mailPolicyUrl);
+
+//   const policyLink = (label, url) => {
+//     if (!url) return "";
+
+//     return `
+//       <a
+//         href="${escapeCompletionHtml(url)}"
+//         target="_blank"
+//         rel="noopener noreferrer"
+//         style="
+//           display:inline-block;
+//           margin:5px 5px 5px 0;
+//           padding:9px 12px;
+//           border:1px solid #dce8df;
+//           border-radius:7px;
+//           background:#f4f8f5;
+//           color:#236344;
+//           font-size:11px;
+//           font-weight:700;
+//           text-decoration:none;
+//         "
+//       >
+//         ${escapeCompletionHtml(label)}
+//       </a>
+//     `;
+//   };
+
+//   const contactUrl = safeCompletionContactUrl();
+
+//   return `
+//     <div style="
+//       margin:24px 0;
+//       padding:19px;
+//       border:1px solid #e3ebe4;
+//       border-radius:11px;
+//       background:#fbfcfa;
+//     ">
+
+//       <h2 style="
+//         margin:0 0 14px;
+//         color:#1f4933;
+//         font-size:17px;
+//       ">
+//         Your Internship Summary
+//       </h2>
+
+//       <table
+//         role="presentation"
+//         width="100%"
+//         cellspacing="0"
+//         cellpadding="0"
+//         style="
+//           border-collapse:collapse;
+//           background:#ffffff;
+//         "
+//       >
+//         ${tableRows}
+//       </table>
+
+//       <p style="
+//         margin:13px 0 0;
+//         color:#87948a;
+//         font-size:11px;
+//         line-height:1.6;
+//       ">
+//         These statistics are calculated from the group's scheduled
+//         working sessions and recorded attendance statuses.
+//       </p>
+
+//     </div>
+
+//     <div style="
+//       margin:24px 0;
+//       padding:18px;
+//       border:1px solid #e3ebe4;
+//       border-radius:11px;
+//       background:#ffffff;
+//     ">
+
+//       <h3 style="
+//         margin:0 0 10px;
+//         color:#203d2e;
+//         font-size:15px;
+//       ">
+//         Important Internship Policies
+//       </h3>
+
+//       <p style="
+//         margin:0 0 10px;
+//         color:#718075;
+//         font-size:12px;
+//         line-height:1.6;
+//       ">
+//         Please review the relevant policies before submitting
+//         your certification form.
+//       </p>
+
+//       ${policyLink("Certification Policy", certificationUrl)}
+//       ${policyLink("Stipend Policy", stipendUrl)}
+//       ${policyLink("Email & Communication Policies", mailPolicyUrl)}
+
+//       <div style="
+//         margin-top:18px;
+//         padding-top:15px;
+//         border-top:1px solid #e9eee9;
+//       ">
+
+//         <h3 style="
+//           margin:0 0 6px;
+//           color:#203d2e;
+//           font-size:14px;
+//         ">
+//           Need assistance?
+//         </h3>
+
+//         <p style="
+//           margin:0;
+//           color:#718075;
+//           font-size:12px;
+//           line-height:1.6;
+//         ">
+//           Facing any issue with your certification form,
+//           internship record or completion details?
+//           Contact the VELoop Rewards administration team.
+//         </p>
+
+//         <a
+//           href="${escapeCompletionHtml(contactUrl)}"
+//           style="
+//             display:inline-block;
+//             margin-top:13px;
+//             padding:12px 19px;
+//             border-radius:8px;
+//             background:#176B4B;
+//             color:#FFFFFF;
+//             font-size:12px;
+//             font-weight:800;
+//             text-decoration:none;
+//           "
+//         >
+//           Contact Admin
+//         </a>
+
+//         <p style="
+//           margin:10px 0 0;
+//           color:#87948a;
+//           font-size:11px;
+//         ">
+//           velooprewardsofficial@gmail.com
+//         </p>
+
+//       </div>
+//     </div>
+//   `;
+// }
+
+function renderInternshipCompletionDetails(data = {}) {
+  const esc = (value) => escapeCompletionHtml(value ?? "Not available");
+
+  const number = (value) => {
+    const n = Number(value);
+    return Number.isFinite(n) && n >= 0 ? n : 0;
+  };
+
+  const attended = number(data.totalAttendedSessions);
+  const missed = number(data.totalMissedSessions);
+  const pending = number(data.totalPendingSessions);
+  const total = number(data.totalSessionsConducted);
+
+  const percentage = number(
+    data.overallAttendancePercentage ?? data.attendancePercentage,
+  );
+
+  const rows = [
+    ["Intern Name", data.internName || data.fullName],
+    ["Intern ID", data.internId],
+    ["Internship Domain", data.domain],
+    ["Internship Group", data.groupName],
+
+    ["WhatsApp Group Name", data.whatsappGroupName || data.groupName],
+
+    ["WhatsApp Group Code", data.whatsappGroupCode || data.groupCode],
+    ["Work Mode", data.workMode || "Not specified"],
+    ["Internship Start Date", data.internshipStartDate],
+    [
+      "Internship Completion Date",
+      data.internshipCompletionDate || data.completionDate,
+    ],
+    ["Internship Duration", data.internshipDuration || data.durationLabel],
+    ["Total Attended Sessions", attended],
+    ["Total Missed Sessions", missed],
+    [
+      "Missed Session Details",
+      data.missedSessionDetails ||
+        (missed > 0
+          ? "Session details unavailable"
+          : "No missed sessions recorded"),
+    ],
+    ["Pending Approval Sessions", pending],
+    ["Total Sessions Conducted", total],
+    ["Overall Attendance", `${percentage.toFixed(2)}%`],
+  ];
+
+  const tableRows = rows
+    .map(
+      ([label, value]) => `
+        <tr>
+          <td style="
+            padding:11px 12px;
+            border-bottom:1px solid #e8eee8;
+            color:#68756c;
+            font-size:13px;
+          ">
+            ${esc(label)}
+          </td>
+
+          <td style="
+            padding:11px 12px;
+            border-bottom:1px solid #e8eee8;
+            text-align:right;
+            color:#263c2d;
+            font-size:13px;
+            font-weight:700;
+            white-space:normal;
+            overflow-wrap:anywhere;
+          ">
+            ${esc(value)}
+          </td>
+        </tr>
+      `,
+    )
+    .join("");
+
+  const progressUrl =
+    [
+      data.progressDashboardUrl,
+      data.progressUrl,
+      data.dashboardUrl,
+      data.trackProgressUrl,
+      data.ctaUrl,
+      "https://veloop-attendance.vercel.app/intern/dashboard",
+    ]
+      .map(safeCompletionHttpUrl)
+      .find(Boolean) || "https://veloop-attendance.vercel.app/intern/dashboard";
+
+  const policies = [
+    {
+      label: "Certification Policy",
+      url: safeCompletionHttpUrl(
+        data.certificationPolicyUrl ||
+          "https://www.veloopconsultancy.com/policies#certification",
+      ),
+    },
+    {
+      label: "Stipend Policy",
+      url: safeCompletionHttpUrl(
+        data.stipendPolicyUrl ||
+          "https://www.veloopconsultancy.com/policies#stipend",
+      ),
+    },
+    {
+      label: "General Policies",
+      url: safeCompletionHttpUrl(
+        data.policiesUrl ||
+          data.generalPolicyUrl ||
+          "https://www.veloopconsultancy.com/policies",
+      ),
+    },
+  ];
+
+  const policyLinks = policies
+    .filter((item) => item.url)
+    .map(
+      (item) => `
+        <a
+          href="${esc(item.url)}"
+          target="_blank"
+          rel="noopener noreferrer"
+          style="
+            display:inline-block;
+            margin:5px 5px 5px 0;
+            padding:9px 12px;
+            border:1px solid #dce7dc;
+            border-radius:7px;
+            color:#246044;
+            background:#ffffff;
+            text-decoration:none;
+            font-size:12px;
+            font-weight:700;
+          "
+        >
+          ${esc(item.label)} ↗
+        </a>
+      `,
+    )
+    .join("");
+
+  const safeContactUrl = safeCompletionContactUrl();
+
+  return `
+    <div style="
+      margin:25px 0;
+      font-family:Arial,Helvetica,sans-serif;
+      color:#344338;
+    ">
+
+      <div style="
+        padding:20px;
+        border:1px solid #e0e8df;
+        border-radius:12px;
+        background:#ffffff;
+      ">
+
+        <h3 style="
+          margin:0 0 15px;
+          color:#24573b;
+          font-size:18px;
+        ">
+          Your Internship Summary
+        </h3>
+
+        <table
+          role="presentation"
+          cellpadding="0"
+          cellspacing="0"
+          width="100%"
+          style="border-collapse:collapse;"
+        >
+          ${tableRows}
+        </table>
+
+        <p style="
+          margin:14px 0 0;
+          color:#7b877c;
+          font-size:11px;
+          line-height:1.7;
+        ">
+          These statistics are calculated from the attendance
+          sessions actually recorded for your account. Pending
+          sessions are displayed separately and are not counted
+          as attended or missed.
+        </p>
+
+      </div>
+
+      <div style="
+        margin-top:16px;
+        padding:18px;
+        border:1px solid #e0e8df;
+        border-radius:12px;
+        background:#f9fbf8;
+      ">
+
+        <h3 style="
+          margin:0 0 9px;
+          color:#244b35;
+          font-size:16px;
+        ">
+          Track Your Overall Progress
+        </h3>
+
+        <p style="
+          margin:0 0 13px;
+          color:#68756c;
+          font-size:12px;
+          line-height:1.7;
+        ">
+          Visit your intern dashboard to review your
+          attendance history and internship progress.
+        </p>
+
+        ${
+          progressUrl
+            ? `
+              <a
+                href="${esc(progressUrl)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                style="
+                  display:inline-block;
+                  padding:12px 18px;
+                  border-radius:8px;
+                  background:#176847;
+                  color:#ffffff;
+                  text-decoration:none;
+                  font-size:13px;
+                  font-weight:700;
+                "
+              >
+                Track My Overall Progress ↗
+              </a>
+            `
+            : ""
+        }
+
+      </div>
+
+      <div style="
+        margin-top:16px;
+        padding:18px;
+        border:1px solid #e0e8df;
+        border-radius:12px;
+        background:#ffffff;
+      ">
+
+        <h3 style="
+          margin:0 0 8px;
+          color:#244b35;
+          font-size:16px;
+        ">
+          Important Internship Policies
+        </h3>
+
+        <p style="
+          margin:0 0 10px;
+          color:#68756c;
+          font-size:12px;
+          line-height:1.7;
+        ">
+          Please review the relevant policies before
+          submitting your certification form.
+        </p>
+
+        <div>
+          ${policyLinks}
+        </div>
+
+        <hr style="
+          margin:18px 0;
+          border:0;
+          border-top:1px solid #e8eee8;
+        ">
+
+        <h3 style="
+          margin:0 0 8px;
+          color:#244b35;
+          font-size:15px;
+        ">
+          Need assistance?
+        </h3>
+
+        <p style="
+          margin:0 0 12px;
+          color:#68756c;
+          font-size:12px;
+          line-height:1.7;
+        ">
+          Facing any issue with your certification form,
+          internship record or completion details? Contact
+          the VELoop Rewards administration team.
+        </p>
+
+        ${
+          safeContactUrl
+            ? `
+              <a
+                href="${esc(safeContactUrl)}"
+                style="
+                  display:inline-block;
+                  padding:11px 16px;
+                  border-radius:8px;
+                  background:#176847;
+                  color:#ffffff;
+                  text-decoration:none;
+                  font-size:12px;
+                  font-weight:700;
+                "
+              >
+                Contact Admin
+              </a>
+            `
+            : ""
+        }
+
+        <p style="
+          margin:8px 0 0;
+          color:#849087;
+          font-size:11px;
+        ">
+          velooprewardsofficial@gmail.com
+        </p>
+
+      </div>
+
+    </div>
+  `;
+}
+
 export function renderSessionMail(template, templateData = {}) {
   if (!template || !template.isActive) {
     throw new Error("The selected email template is missing or inactive.");
   }
 
+  const completionDetailsHtml =
+    template.templateKey === "internship_completed"
+      ? renderInternshipCompletionDetails(templateData)
+      : "";
+
   const fields = template.fields || {};
   const design = template.design || {};
 
-  const subject = interpolate(template.subject, templateData).trim();
+  // const subject = interpolate(template.subject, templateData).trim();
+  const isTestMessage = templateData?.testMode === true;
+
+  const originalSubject = interpolate(template.subject, templateData).trim();
+
+  const subject = isTestMessage ? `[TEST] ${originalSubject}` : originalSubject;
 
   if (!subject) {
     throw new Error(
@@ -120,8 +953,20 @@ export function renderSessionMail(template, templateData = {}) {
   );
   const footer = renderText(fields.footer, templateData);
 
+  // const ctaLabel = interpolate(fields.ctaLabel, templateData).trim();
+  // const ctaUrl = safeHttpUrl(fields.ctaUrl, templateData);
   const ctaLabel = interpolate(fields.ctaLabel, templateData).trim();
-  const ctaUrl = safeHttpUrl(fields.ctaUrl, templateData);
+
+  const configuredCtaUrl = safeHttpUrl(fields.ctaUrl, templateData);
+
+  const ctaUrl =
+    configuredCtaUrl ||
+    (template.templateKey === "internship_completed"
+      ? safeHttpUrl(
+          templateData.progressUrl || templateData.progressDashboardUrl,
+          templateData,
+        )
+      : "");
 
   const ctaHtml =
     ctaLabel && ctaUrl
@@ -148,6 +993,11 @@ export function renderSessionMail(template, templateData = {}) {
       `
       : "";
 
+  // const completionDetailsHtml =
+  //   template.templateKey === "internship_completed"
+  //     ? renderInternshipCompletionDetails(templateData)
+  //     : "";
+
   const preheader = templateData.preheader
     ? `
       <div style="
@@ -160,6 +1010,27 @@ export function renderSessionMail(template, templateData = {}) {
         ${escapeHtml(templateData.preheader)}
       </div>
     `
+    : "";
+
+  const testBannerHtml = isTestMessage
+    ? `
+    <div style="
+      margin:0 auto 18px;
+      max-width:640px;
+      padding:12px 16px;
+      box-sizing:border-box;
+      border:1px solid #e7b64c;
+      border-radius:8px;
+      background:#fff8e7;
+      color:#805b15;
+      font-size:12px;
+      font-weight:800;
+      letter-spacing:.4px;
+      text-align:center;
+    ">
+      TEST EMAIL — NOT AN OFFICIAL ATTENDANCE NOTICE
+    </div>
+  `
     : "";
 
   const htmlContent = `
@@ -178,6 +1049,8 @@ export function renderSessionMail(template, templateData = {}) {
         font-family:${fontFamily};
         color:#182230;
       ">
+
+        ${testBannerHtml}
         ${preheader}
 
         <table
@@ -252,6 +1125,7 @@ export function renderSessionMail(template, templateData = {}) {
               }
 
               ${ctaHtml}
+              ${completionDetailsHtml}
 
               ${
                 footer
@@ -294,6 +1168,7 @@ export function renderSessionMail(template, templateData = {}) {
  * Sends one queued message using the already-reserved API record.
  * The API key is decrypted only for the outgoing provider request.
  */
+
 export async function sendBrevoEmail({ api, queueItem, template }) {
   if (!api?.encryptedApiKey) {
     throw new Error(
@@ -307,7 +1182,74 @@ export async function sendBrevoEmail({ api, queueItem, template }) {
     throw new Error(`Could not decrypt credentials for API ${api.apiNumber}.`);
   }
 
-  const rendered = renderSessionMail(template, queueItem.templateData || {});
+  // The queued template key determines which email layout is rendered.
+  const queuedTemplateKey = String(
+    queueItem?.templateKey || template?.templateKey || "",
+  ).trim();
+
+  const templateForRender =
+    queuedTemplateKey === "internship_completed"
+      ? {
+          ...template,
+          templateKey: "internship_completed",
+        }
+      : template;
+
+  const templateData =
+    queueItem?.templateData && typeof queueItem.templateData === "object"
+      ? queueItem.templateData
+      : {};
+
+  const rendered = renderSessionMail(templateForRender, templateData);
+
+  if (queuedTemplateKey === "internship_completed") {
+    console.info("[SessionMail] COMPLETION_RENDERER_DETAILS_V4", {
+      queueId: String(queueItem?._id || "unknown"),
+      htmlLength: rendered.htmlContent.length,
+      summaryIncluded: rendered.htmlContent.includes("Your Internship Summary"),
+      policySectionIncluded: rendered.htmlContent.includes(
+        "Important Internship Policies",
+      ),
+      progressSectionIncluded: rendered.htmlContent.includes(
+        "Track Your Overall Progress",
+      ),
+    });
+  }
+
+  if (queuedTemplateKey === "internship_completed") {
+    const requiredSections = [
+      "Your Internship Summary",
+      "Intern Name",
+      "Intern ID",
+      "Internship Domain",
+      "Internship Group",
+      "WhatsApp Group Name",
+      "WhatsApp Group Code",
+      "Work Mode",
+      "Internship Start Date",
+      "Internship Completion Date",
+      "Internship Duration",
+      "Total Attended Sessions",
+      "Total Missed Sessions",
+      "Missed Session Details",
+      "Pending Approval Sessions",
+      "Total Sessions Conducted",
+      "Overall Attendance",
+      "Track My Overall Progress",
+      "Important Internship Policies",
+      "Contact Admin",
+    ];
+
+    const missingSections = requiredSections.filter(
+      (section) => !rendered.htmlContent.includes(section),
+    );
+
+    if (missingSections.length) {
+      throw new Error(
+        `Completion email rendering failed; missing required sections: ${missingSections.join(", ")}. No email was sent.`,
+      );
+    }
+  }
 
   const senderName = String(
     process.env.SESSION_MAIL_SENDER_NAME || "VELoop CO.",

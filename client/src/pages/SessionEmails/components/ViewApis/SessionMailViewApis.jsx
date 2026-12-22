@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 
 import { Link } from "react-router-dom";
+import SessionMailPortal from "../shared/SessionMailPortal.jsx";
 
 import { useToast } from "../../../../components/Toast/Toast";
 
@@ -26,6 +27,8 @@ import {
   fetchSessionMailApisPage,
   revealSessionMailApi,
 } from "../../services/sessionMailApi";
+
+import SessionMailPageSkeleton from "../shared/SessionMailSkeleton.jsx";
 
 import styles from "./SessionMailViewApis.module.css";
 
@@ -108,14 +111,10 @@ function RevealModal({
   const hasSecret = Boolean(secret);
 
   return (
-    <div
+    <SessionMailPortal
       className={styles.modalBackdrop}
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !loading) {
-          onClose();
-        }
-      }}
+      onClose={onClose}
+      closeDisabled={loading}
     >
       <section
         className={styles.modal}
@@ -241,7 +240,7 @@ function RevealModal({
           </div>
         )}
       </section>
-    </div>
+    </SessionMailPortal>
   );
 }
 
@@ -507,18 +506,13 @@ export default function SessionMailViewApis() {
   };
 
   if (loading && apis.length === 0 && !errorMessage) {
-    return (
-      <div className={styles.loadingState}>
-        <div className={styles.spinner} />
-        <strong>Loading configured APIs</strong>
-        <p>Retrieving masked credentials and access information.</p>
-      </div>
-    );
+    return <SessionMailPageSkeleton variant="apis" />;
   }
 
   return (
     <div className={`${styles.page} space-y-6`}>
       {/* HEADER */}
+
       <header className={styles.pageHeader}>
         <div>
           <span className={styles.eyebrow}>API CONFIGURATION</span>

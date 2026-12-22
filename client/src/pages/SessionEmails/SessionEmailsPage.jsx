@@ -8,6 +8,8 @@ import SessionMailEditApis from "./components/EditApis/SessionMailEditApis";
 import SessionMailTeamPermissions from "./components/TeamPermissions/SessionMailTeamPermissions";
 import SessionMailEditTemplates from "./components/EditMail/SessionMailEditTemplates";
 import SessionMailQueueActivity from "./components/QueueActivity/SessionMailQueueActivity";
+// import SessionMailQueueActivity from "./components/QueueActivity/SessionMailQueueActivity.jsx";
+import SessionMailTestCenter from "./components/TestCenter/SessionMailTestCenter.jsx";
 
 import styles from "./SessionEmailsPage.module.css";
 
@@ -43,6 +45,9 @@ export default function SessionEmailsPage() {
   }
   if (currentPath === "/admin/session-mails/templates") {
     return <SessionMailEditTemplates />;
+  }
+  if (currentPath === "/admin/session-mails/queue/test") {
+    return <SessionMailTestCenter />;
   }
   if (currentPath === "/admin/session-mails/queue") {
     return <SessionMailQueueActivity />;

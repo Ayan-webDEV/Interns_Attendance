@@ -378,9 +378,7 @@ app.use((err, req, res, next) => {
       message: termsMissing
         ? "Please review and accept all programme terms before creating your account."
         : "Please check the submitted fields and try again.",
-
       code: termsMissing ? "TERMS_ACCEPTANCE_REQUIRED" : "VALIDATION_ERROR",
-
       errors: issues.map((issue) => ({
         field: issue.path.join("."),
         message: issue.message,
@@ -388,21 +386,26 @@ app.use((err, req, res, next) => {
     });
   }
 
-  const status = err.status || 500;
+  const status = Number(err?.status || err?.statusCode) || 500;
+  const isDevelopment = process.env.NODE_ENV !== "production";
 
   if (status >= 500) {
-    console.error(err);
+    console.error(`[API ERROR] ${req.method} ${req.originalUrl}`, err);
   }
 
-  res.status(status).json({
+  return res.status(status).json({
+    success: false,
+
     message:
-      err?.expose === true && err.message
+      isDevelopment && err?.message
         ? err.message
         : status >= 500
           ? "Something went wrong. Please try again."
           : err.message,
 
     ...(err?.code ? { code: err.code } : {}),
+
+    ...(isDevelopment ? { errorName: err?.name || "Error" } : {}),
   });
 });
 

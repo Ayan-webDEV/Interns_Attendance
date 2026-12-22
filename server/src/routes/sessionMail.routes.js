@@ -29,6 +29,16 @@ import { timingSafeEqual } from "node:crypto";
 import { runSessionMailQueueProcessor } from "../services/sessionMail/queue.service.js";
 import { runInternshipHalfwayMailSweep } from "../services/sessionMail/internshipMilestone.service.js";
 
+import {
+  getSessionMailTestScenarioCatalog,
+  previewSessionMailTest,
+  enqueueSessionMailTest,
+  enqueueAllSessionMailTests,
+  getSessionMailTestDelivery,
+} from "../services/sessionMail/tests/testMail.service.js";
+
+import { ensureCompletionTemplate } from "../services/sessionMail/groupCompletion.service.js";
+
 const router = Router();
 let workerTemplatesInitialized = false;
 
@@ -141,6 +151,126 @@ router.post(
 );
 
 router.use(requireAuth, requireSessionMailAdmin);
+
+/* =========================================================
+   SESSION MAIL TEST CENTER
+   CEO ONLY
+========================================================= */
+
+// GET /api/session-mails/tests/scenarios
+router.get(
+  "/tests/scenarios",
+  requireSessionMailCEO,
+  asyncHandler(async (req, res) => {
+    const result = await getSessionMailTestScenarioCatalog();
+
+    res.set("Cache-Control", "no-store");
+
+    res.json({
+      success: true,
+      ...result,
+    });
+  }),
+);
+
+// POST /api/session-mails/tests/preview
+router.post(
+  "/tests/preview",
+  requireSessionMailCEO,
+  asyncHandler(async (req, res) => {
+    const templateKey = String(req.body?.templateKey || "").trim();
+
+    const preview = await previewSessionMailTest(templateKey);
+
+    res.set("Cache-Control", "no-store");
+
+    res.json({
+      success: true,
+      preview,
+    });
+  }),
+);
+
+// POST /api/session-mails/tests/send
+router.post(
+  "/tests/send",
+  requireSessionMailCEO,
+  asyncHandler(async (req, res) => {
+    const templateKey = String(req.body?.templateKey || "").trim();
+
+    const result = await enqueueSessionMailTest(templateKey);
+
+    await writeAudit(
+      req,
+      "SESSION_MAIL_TEST_QUEUED",
+      "MailQueue",
+      result.queueId,
+      {
+        testRunId: result.testRunId,
+        templateKey: result.templateKey,
+        recipientMasked: result.recipientMasked,
+      },
+    );
+
+    res.status(201).json({
+      success: true,
+      message: result.message,
+      result,
+    });
+  }),
+);
+
+// POST /api/session-mails/tests/send-all
+router.post(
+  "/tests/send-all",
+  requireSessionMailCEO,
+  asyncHandler(async (req, res) => {
+    const result = await enqueueAllSessionMailTests();
+
+    await writeAudit(
+      req,
+      "SESSION_MAIL_ALL_TESTS_QUEUED",
+      "MailQueue",
+      "all-templates",
+      {
+        total: result.total,
+        queued: result.queued,
+        failed: result.failed,
+      },
+    );
+
+    res.status(201).json({
+      success: result.failed === 0,
+      message: `${result.queued} of ${result.total} test emails queued.`,
+      result,
+    });
+  }),
+);
+
+// GET /api/session-mails/tests/queue/:queueId
+router.get(
+  "/tests/queue/:queueId",
+  requireSessionMailCEO,
+  asyncHandler(async (req, res) => {
+    const queueId = String(req.params.queueId || "");
+
+    if (!mongoose.isValidObjectId(queueId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid test queue ID.",
+      });
+    }
+
+    const result = await getSessionMailTestDelivery(queueId);
+
+    res.set("Cache-Control", "no-store");
+
+    res.json({
+      success: true,
+      result,
+    });
+  }),
+);
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -1443,7 +1573,18 @@ router.get(
   asyncHandler(async (req, res) => {
     const { EmailTemplate } = getSessionMailModels();
 
+    // const templates = await ensureSessionMailTemplates(EmailTemplate);
     const templates = await ensureSessionMailTemplates(EmailTemplate);
+
+    // Include the separate group-completion template in the editable library.
+    const completionTemplate = await ensureCompletionTemplate();
+
+    const allTemplates = [
+      ...templates.filter(
+        (item) => item.templateKey !== completionTemplate.templateKey,
+      ),
+      completionTemplate,
+    ];
 
     res.set({
       "Cache-Control": "no-store, no-cache, must-revalidate, private",
@@ -1452,8 +1593,10 @@ router.get(
 
     res.json({
       success: true,
-      total: templates.length,
-      templates: templates.map((template) => ({
+      // total: templates.length,
+      total: allTemplates.length,
+      // templates: templates.map((template) => ({
+      templates: allTemplates.map((template) => ({
         id: String(template._id),
         templateKey: template.templateKey,
         category: template.category,

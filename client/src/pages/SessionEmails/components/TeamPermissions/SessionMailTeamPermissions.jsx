@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 
 import { Link } from "react-router-dom";
+import SessionMailPageSkeleton from "../shared/SessionMailSkeleton.jsx";
 
 import { useToast } from "../../../../components/Toast/Toast";
 
@@ -603,14 +604,8 @@ export default function SessionMailTeamPermissions() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className={styles.loadingState}>
-        <RefreshCw size={25} className={styles.spin} />
-        <strong>Loading team permissions</strong>
-        <p>Retrieving active administrators and permission history.</p>
-      </div>
-    );
+  if (loading && admins.length === 0) {
+    return <SessionMailPageSkeleton variant="permissions" />;
   }
 
   return (
@@ -640,7 +635,6 @@ export default function SessionMailTeamPermissions() {
           </button>
         </div>
       </header>
-
       {pageError && (
         <div className={styles.errorBanner} role="alert">
           <AlertCircle size={18} />
@@ -655,7 +649,6 @@ export default function SessionMailTeamPermissions() {
           </button>
         </div>
       )}
-
       {/* METRICS */}
       <section className={styles.statsGrid}>
         <StatCard
@@ -686,7 +679,6 @@ export default function SessionMailTeamPermissions() {
           tone="orange"
         />
       </section>
-
       {/* PERMISSION RULES */}
       <section className={styles.rulesPanel}>
         <div className={styles.rulesHeading}>
@@ -727,7 +719,6 @@ export default function SessionMailTeamPermissions() {
           </div>
         </div>
       </section>
-
       {/* MAIN TWO-COLUMN LAYOUT */}
       <div className={styles.mainLayout}>
         {/* ADMIN DIRECTORY */}
@@ -1092,7 +1083,6 @@ export default function SessionMailTeamPermissions() {
           )}
         </section>
       </div>
-
       {/* FOOTER */}
       <footer className={styles.securityFooter}>
         <ShieldAlert size={16} />

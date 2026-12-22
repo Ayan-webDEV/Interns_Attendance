@@ -19,6 +19,8 @@ import { generateLorPdf } from "../services/lorPdf.service.js";
 import { generateStipendPdf } from "../services/stipendPdf.service.js";
 import { createStipendPdfFilename } from "../utils/stipendHelpers.js";
 
+import { queueGroupCompletionEmails } from "../services/sessionMail/groupCompletion.delivery.service.js";
+
 const router = Router();
 const hash = (s) => crypto.createHash("sha256").update(s).digest("hex");
 const encryptionKey = () =>
@@ -641,44 +643,59 @@ router.post(
     });
   }),
 );
+
 router.post(
   "/:id/approve-completion",
   requireAuth,
   requireAdmin,
   asyncHandler(async (req, res) => {
     const group = await InternshipGroup.findById(req.params.id);
-    if (!group) throw new HttpError(404, "Group not found.");
-    if (group.status !== "completion_pending")
+
+    if (!group) {
+      throw new HttpError(404, "Group not found.");
+    }
+
+    if (group.status !== "completion_pending") {
       throw new HttpError(
         409,
         "This group is not awaiting completion approval.",
       );
+    }
+
     if (
       group.completionApprovals.some(
         (a) => String(a.admin) === String(req.user._id),
       )
-    )
+    ) {
       throw new HttpError(
         409,
         "A different authorized admin must provide the second approval.",
       );
+    }
+
     const admin = await User.findById(req.user._id).select("+passwordHash");
+
     if (
-      !admin.passwordHash ||
+      !admin?.passwordHash ||
       !(await bcrypt.compare(
         String(req.body.password || ""),
         admin.passwordHash,
       ))
-    )
+    ) {
       throw new HttpError(401, "Your admin password is incorrect.");
+    }
+
     group.completionApprovals.push({
       admin: req.user._id,
       approvedAt: new Date(),
     });
+
     group.status = "completed";
     group.completedAt = new Date();
     group.inviteActive = false;
+
     await group.save();
+
     await AuditLog.create({
       action: "group_completed",
       group: group._id,
@@ -688,27 +705,68 @@ router.post(
         approvalCount: group.completionApprovals.length,
       },
     });
-    res.json({
-      message:
-        "Group completed. Attendance is closed and certification status is unlocked.",
+
+    let completionMail = {
+      queued: 0,
+      alreadyQueued: 0,
+      excludedManual: 0,
+      skipped: 0,
+      failed: 0,
+      errors: [],
+    };
+
+    try {
+      completionMail = await queueGroupCompletionEmails(group._id);
+    } catch (error) {
+      console.error(
+        "[SessionMail] Completion notification failed:",
+        error?.message || error,
+      );
+
+      completionMail.failed = 1;
+    }
+
+    return res.json({
+      message: "Group completed. Completion email queue processing finished.",
+
       group: safeGroup(group),
+
+      completionMail,
     });
   }),
 );
-// router.get(
-//   "/:id/interns",
-//   requireAuth,
-//   requireAdmin,
-//   asyncHandler(async (req, res) => {
-//     const group = await InternshipGroup.findById(req.params.id);
-//     if (!group) throw new HttpError(404, "Group not found.");
-//     const interns = await User.find({ group: group._id, role: "intern" })
-//       .select("-passwordHash -googleSub")
-//       .sort({ name: 1 })
-//       .lean();
-//     res.json({ group: safeGroup(group), interns });
-//   }),
-// );
+
+/* =========================================================
+   BACKFILL COMPLETION EMAILS FOR ALREADY COMPLETED GROUPS
+========================================================= */
+
+router.post(
+  "/:id/queue-completion-mails",
+  requireAuth,
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    const group = await InternshipGroup.findById(req.params.id);
+
+    if (!group) {
+      throw new HttpError(404, "Group not found.");
+    }
+
+    if (group.status !== "completed") {
+      throw new HttpError(
+        409,
+        "This group must be officially completed first.",
+      );
+    }
+
+    const completionMail = await queueGroupCompletionEmails(group._id);
+
+    return res.json({
+      success: true,
+      message: "Completion email queue processing finished.",
+      completionMail,
+    });
+  }),
+);
 
 router.get(
   "/:id/interns",

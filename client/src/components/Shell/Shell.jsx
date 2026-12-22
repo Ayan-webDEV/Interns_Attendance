@@ -83,6 +83,8 @@ const pathLabels = {
   "/admin/session-mails/apis/edit": "Edit APIs",
   "/admin/session-mails/apis/view": "View APIs",
   "/admin/session-mails/templates": "Edit Mails",
+  "/admin/session-mails/queue": "Queue & Activity",
+  "/admin/session-mails/queue/test": "Email Test Center",
 };
 
 export default function Shell({ user, onLogout }) {

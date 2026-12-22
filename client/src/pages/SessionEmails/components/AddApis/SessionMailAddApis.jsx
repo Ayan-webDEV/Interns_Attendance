@@ -27,6 +27,8 @@ import {
   fetchSessionMailAddContext,
 } from "../../services/sessionMailApi";
 
+import SessionMailPageSkeleton from "../shared/SessionMailSkeleton.jsx";
+
 import styles from "./SessionMailAddApis.module.css";
 
 const INITIAL_FORM = {
@@ -255,13 +257,7 @@ export default function SessionMailAddApis() {
   };
 
   if (contextLoading) {
-    return (
-      <div className={styles.loadingState}>
-        <RefreshCw size={25} className={styles.spin} />
-        <strong>Checking API registration access</strong>
-        <p>Verifying your account permissions securely.</p>
-      </div>
-    );
+    return <SessionMailPageSkeleton variant="add-api" />;
   }
 
   if (contextError) {

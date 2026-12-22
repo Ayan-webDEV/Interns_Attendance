@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 
 import { Link } from "react-router-dom";
+import SessionMailPortal from "../shared/SessionMailPortal.jsx";
 
 import { useToast } from "../../../../components/Toast/Toast";
 
@@ -32,6 +33,8 @@ import {
   fetchSessionMailApisPage,
   updateSessionMailApi,
 } from "../../services/sessionMailApi";
+
+import SessionMailPageSkeleton from "../shared/SessionMailSkeleton.jsx";
 
 import styles from "./SessionMailEditApis.module.css";
 
@@ -259,14 +262,10 @@ function DeleteModal({ item, loading, onCancel, onConfirm }) {
   if (!item) return null;
 
   return (
-    <div
+    <SessionMailPortal
       className={styles.modalBackdrop}
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !loading) {
-          onCancel();
-        }
-      }}
+      onClose={onCancel}
+      closeDisabled={loading}
     >
       <section
         className={styles.deleteModal}
@@ -334,7 +333,7 @@ function DeleteModal({ item, loading, onCancel, onConfirm }) {
           </button>
         </div>
       </section>
-    </div>
+    </SessionMailPortal>
   );
 }
 
@@ -632,19 +631,14 @@ export default function SessionMailEditApis() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className={styles.loadingState}>
-        <RefreshCw size={25} className={styles.spin} />
-        <strong>Loading API configurations</strong>
-        <p>Checking active API records and edit permissions.</p>
-      </div>
-    );
+  if (loading && apis.length === 0) {
+    return <SessionMailPageSkeleton variant="edit-apis" />;
   }
 
   return (
     <div className={`${styles.page} space-y-6`}>
       {/* HEADER */}
+
       <header className={styles.pageHeader}>
         <div>
           <span className={styles.eyebrow}>API CONFIGURATION</span>

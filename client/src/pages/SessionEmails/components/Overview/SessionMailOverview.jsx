@@ -23,6 +23,8 @@ import {
   describeSessionMailError,
 } from "../../services/sessionMailApi";
 
+import SessionMailPageSkeleton from "../shared/SessionMailSkeleton.jsx";
+
 import styles from "./SessionMailOverview.module.css";
 
 const DAILY_API_THRESHOLD = 280;
@@ -260,13 +262,7 @@ export default function SessionMailOverview() {
   ];
 
   if (loading && !snapshot) {
-    return (
-      <div className={styles.loadingPage}>
-        <div className={styles.loadingSpinner} />
-        <strong>Loading session mail overview</strong>
-        <p>Fetching API configuration and delivery information.</p>
-      </div>
-    );
+    return <SessionMailPageSkeleton variant="overview" />;
   }
 
   return (

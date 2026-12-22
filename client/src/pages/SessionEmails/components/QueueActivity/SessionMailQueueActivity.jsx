@@ -19,6 +19,9 @@ import {
 } from "lucide-react";
 
 import { useToast } from "../../../../components/Toast/Toast";
+// import SessionMailTestCenter from "../TestCenter/SessionMailTestCenter.jsx";
+import SessionMailQueueTabs from "../QueueNavigation/SessionMailQueueTabs.jsx";
+import SessionMailPortal from "../shared/SessionMailPortal.jsx";
 
 import {
   describeSessionMailError,
@@ -27,6 +30,8 @@ import {
   fetchSessionMailQueue,
   retrySessionMailQueueItem,
 } from "../../services/sessionMailApi";
+
+import SessionMailPageSkeleton from "../shared/SessionMailSkeleton.jsx";
 
 import styles from "./SessionMailQueueActivity.module.css";
 
@@ -179,15 +184,7 @@ function QueueDetailsModal({ record, onClose, onCopy }) {
   if (!record) return null;
 
   return (
-    <div
-      className={styles.modalBackdrop}
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose();
-        }
-      }}
-    >
+    <SessionMailPortal className={styles.modalBackdrop} onClose={onClose}>
       <section
         className={styles.detailsModal}
         role="dialog"
@@ -315,7 +312,7 @@ function QueueDetailsModal({ record, onClose, onCopy }) {
           </div>
         )}
       </section>
-    </div>
+    </SessionMailPortal>
   );
 }
 
@@ -503,6 +500,8 @@ export default function SessionMailQueueActivity() {
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [queueLoadedOnce, setQueueLoadedOnce] = useState(false);
+  const [activityLoadedOnce, setActivityLoadedOnce] = useState(false);
   const [pageError, setPageError] = useState("");
 
   const [retryingId, setRetryingId] = useState("");
@@ -573,6 +572,7 @@ export default function SessionMailQueueActivity() {
         setPageError(message);
         toast(message, "error");
       } finally {
+        setQueueLoadedOnce(true);
         setLoading(false);
         setRefreshing(false);
       }
@@ -610,6 +610,7 @@ export default function SessionMailQueueActivity() {
         setPageError(message);
         toast(message, "error");
       } finally {
+        setActivityLoadedOnce(true);
         setLoading(false);
         setRefreshing(false);
       }
@@ -707,8 +708,16 @@ export default function SessionMailQueueActivity() {
     }
   };
 
+  const initialContentLoading =
+    activeTab === "queue" ? !queueLoadedOnce : !activityLoadedOnce;
+
+  if (initialContentLoading && loading) {
+    return <SessionMailPageSkeleton variant="queue" />;
+  }
+
   return (
     <div className={`${styles.page} space-y-6`}>
+      <SessionMailQueueTabs />
       {/* HEADER */}
       <header className={styles.pageHeader}>
         <div>
@@ -912,7 +921,7 @@ export default function SessionMailQueueActivity() {
 
             <QueueTable
               records={queueRecords}
-              loading={loading || refreshing}
+              loading={loading && queueRecords.length === 0}
               isCEO={isCEO}
               onDetails={setSelectedRecord}
               onRetry={handleRetry}
@@ -942,7 +951,7 @@ export default function SessionMailQueueActivity() {
 
             <ActivityList
               records={activityRecords}
-              loading={loading || refreshing}
+              loading={loading && activityRecords.length === 0}
             />
 
             <Pagination
