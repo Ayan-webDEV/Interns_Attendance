@@ -595,6 +595,7 @@ function renderInternshipCompletionDetails(data = {}) {
     ["WhatsApp Group Name", data.whatsappGroupName || data.groupName],
 
     ["WhatsApp Group Code", data.whatsappGroupCode || data.groupCode],
+    ["Work Mode", data.workMode || "Not specified"],
     ["Internship Start Date", data.internshipStartDate],
     [
       "Internship Completion Date",
@@ -603,6 +604,13 @@ function renderInternshipCompletionDetails(data = {}) {
     ["Internship Duration", data.internshipDuration || data.durationLabel],
     ["Total Attended Sessions", attended],
     ["Total Missed Sessions", missed],
+    // [
+    //   "Missed Session Details",
+    //   data.missedSessionDetails ||
+    //     (missed > 0
+    //       ? "Session details unavailable"
+    //       : "No missed sessions recorded"),
+    // ],
     ["Pending Approval Sessions", pending],
     ["Total Sessions Conducted", total],
     ["Overall Attendance", `${percentage.toFixed(2)}%`],
@@ -628,6 +636,8 @@ function renderInternshipCompletionDetails(data = {}) {
             color:#263c2d;
             font-size:13px;
             font-weight:700;
+            white-space:normal;
+            overflow-wrap:anywhere;
           ">
             ${esc(value)}
           </td>
@@ -1193,17 +1203,35 @@ export async function sendBrevoEmail({ api, queueItem, template }) {
   const rendered = renderSessionMail(templateForRender, templateData);
 
   if (queuedTemplateKey === "internship_completed") {
+    console.info("[SessionMail] COMPLETION_RENDERER_DETAILS_V4", {
+      queueId: String(queueItem?._id || "unknown"),
+      htmlLength: rendered.htmlContent.length,
+      summaryIncluded: rendered.htmlContent.includes("Your Internship Summary"),
+      policySectionIncluded: rendered.htmlContent.includes(
+        "Important Internship Policies",
+      ),
+      progressSectionIncluded: rendered.htmlContent.includes(
+        "Track Your Overall Progress",
+      ),
+    });
+  }
+
+  if (queuedTemplateKey === "internship_completed") {
     const requiredSections = [
       "Your Internship Summary",
+      "Intern Name",
       "Intern ID",
       "Internship Domain",
       "Internship Group",
+      "WhatsApp Group Name",
       "WhatsApp Group Code",
+      "Work Mode",
       "Internship Start Date",
       "Internship Completion Date",
       "Internship Duration",
       "Total Attended Sessions",
       "Total Missed Sessions",
+      // "Missed Session Details",
       "Pending Approval Sessions",
       "Total Sessions Conducted",
       "Overall Attendance",

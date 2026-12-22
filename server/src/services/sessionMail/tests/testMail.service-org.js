@@ -15,7 +15,6 @@ import attendance32 from "./scenarios/attendance32.js";
 import attendance47 from "./scenarios/attendance47.js";
 import internshipHalfway from "./scenarios/internshipHalfway.js";
 import internshipCompleted from "./scenarios/internshipCompleted.js";
-import { getInternDashboardUrl } from "../completionLinks.js";
 
 import { ensureCompletionTemplate } from "../groupCompletion.service.js";
 
@@ -95,13 +94,86 @@ function maskEmail(email) {
   return `${visible}@${domain}`;
 }
 
-function formatDate(date) {
-  return new Intl.DateTimeFormat("en-IN", {
-    timeZone: "Asia/Kolkata",
-    day: "2-digit",
-    month: "long",
-    year: "numeric",
-  }).format(date);
+const TEST_DATE_FORMATTER = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  day: "2-digit",
+  month: "long",
+  year: "numeric",
+});
+
+/**
+ * Parse a date value without allowing malformed scenario fixture data
+ * to crash the Test Center preview/send endpoints.
+ *
+ * Supported values:
+ * - Date objects / timestamps
+ * - YYYY-MM-DD and YYYY/MM/DD (including ISO datetime strings)
+ * - DD-MM-YYYY and DD/MM/YYYY (Indian date notation)
+ * - Other date strings understood by the JavaScript Date parser
+ */
+function parseTestDate(value) {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value;
+  }
+
+  if (typeof value === "number") {
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const raw = value.trim();
+  if (!raw) return null;
+
+  // Preserve the calendar date for dateKey values instead of applying
+  // timezone conversion to midnight and accidentally changing the day.
+  const ymd = raw.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:$|[T\s])/);
+  if (ymd) {
+    const year = Number(ymd[1]);
+    const month = Number(ymd[2]);
+    const day = Number(ymd[3]);
+    const parsed = new Date(Date.UTC(year, month - 1, day, 12));
+
+    if (
+      parsed.getUTCFullYear() === year &&
+      parsed.getUTCMonth() === month - 1 &&
+      parsed.getUTCDate() === day
+    ) {
+      return parsed;
+    }
+
+    return null;
+  }
+
+  // The application is India-based; interpret slash/dash dates as DD/MM/YYYY.
+  const dmy = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if (dmy) {
+    const day = Number(dmy[1]);
+    const month = Number(dmy[2]);
+    const year = Number(dmy[3]);
+    const parsed = new Date(Date.UTC(year, month - 1, day, 12));
+
+    if (
+      parsed.getUTCFullYear() === year &&
+      parsed.getUTCMonth() === month - 1 &&
+      parsed.getUTCDate() === day
+    ) {
+      return parsed;
+    }
+
+    return null;
+  }
+
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function formatDate(value, fallback = "Date unavailable") {
+  const parsed = parseTestDate(value);
+  return parsed ? TEST_DATE_FORMATTER.format(parsed) : fallback;
 }
 
 /* =========================================================
@@ -153,19 +225,39 @@ function calculateTestAttendanceSummary(records = []) {
 
     // If duplicate test data exists for one slot,
     // the last record wins.
-    slots.set(`${dateKey}-${sessionNumber}`, status);
+    slots.set(`${dateKey}-${sessionNumber}`, {
+      dateKey,
+      sessionNumber,
+      status,
+    });
   }
 
   let attended = 0;
   let missed = 0;
   let pending = 0;
+  const missedSessionDetails = [];
 
-  for (const status of slots.values()) {
-    if (attendedStatuses.has(status)) {
+  for (const slot of slots.values()) {
+    if (attendedStatuses.has(slot.status)) {
       attended += 1;
-    } else if (missedStatuses.has(status)) {
+    } else if (missedStatuses.has(slot.status)) {
       missed += 1;
-    } else if (pendingStatuses.has(status)) {
+      const rawDateKey = String(slot.dateKey || "").trim();
+      const parsedMissedDate = parseTestDate(rawDateKey);
+
+      if (!parsedMissedDate) {
+        console.warn(
+          "[SessionMailTest] Invalid missed-session dateKey; preserving raw value:",
+          { dateKey: rawDateKey, sessionNumber: slot.sessionNumber },
+        );
+      }
+
+      const dateLabel = parsedMissedDate
+        ? TEST_DATE_FORMATTER.format(parsedMissedDate)
+        : rawDateKey || "Date unavailable";
+
+      missedSessionDetails.push(`${dateLabel} - Session ${slot.sessionNumber}`);
+    } else if (pendingStatuses.has(slot.status)) {
       pending += 1;
     }
   }
@@ -174,16 +266,15 @@ function calculateTestAttendanceSummary(records = []) {
 
   return {
     totalAttendedSessions: attended,
-
     totalMissedSessions: missed,
-
     totalPendingSessions: pending,
-
     totalSessionsConducted: total,
-
     overallAttendancePercentage: total
       ? Number(((attended / total) * 100).toFixed(2))
       : 0,
+    missedSessionDetails: missedSessionDetails.length
+      ? missedSessionDetails.join("; ")
+      : "No missed sessions recorded",
   };
 }
 
@@ -259,8 +350,16 @@ function buildScenarioData(scenario, recipient) {
      existing backend setup.
   ===================================================== */
 
-  const dashboardUrl = getInternDashboardUrl();
-  const progressUrl = dashboardUrl;
+  // CLIENT_ORIGIN is a comma-separated CORS list, not one clickable URL.
+  const configuredDashboardUrl = String(
+    process.env.SESSION_MAIL_DASHBOARD_URL ||
+      "https://veloop-attendance.vercel.app/intern/dashboard",
+  ).trim();
+
+  const dashboardUrl =
+    configuredDashboardUrl && !configuredDashboardUrl.includes(",")
+      ? configuredDashboardUrl
+      : "https://veloop-attendance.vercel.app/intern/dashboard";
 
   const supportUrl = String(
     process.env.SESSION_MAIL_SUPPORT_URL || dashboardUrl,
@@ -303,6 +402,10 @@ function buildScenarioData(scenario, recipient) {
     whatsappGroupCode: "QA-TEST-2026",
 
     groupCode: "QA-TEST-2026",
+
+    workMode: "Remote",
+
+    missedSessionDetails: "No missed sessions recorded",
 
     // Session details.
 
@@ -370,12 +473,13 @@ function buildScenarioData(scenario, recipient) {
 
     dashboardUrl,
 
+    progressUrl: dashboardUrl,
+
     progressDashboardUrl: dashboardUrl,
 
     trackProgressUrl: dashboardUrl,
 
-    progressUrl:
-      dashboardUrl || "https://veloopconsultancy.com/intern/dashboard",
+    ctaUrl: dashboardUrl,
 
     supportUrl,
 

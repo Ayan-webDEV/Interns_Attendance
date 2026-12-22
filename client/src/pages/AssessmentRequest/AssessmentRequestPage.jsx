@@ -1144,8 +1144,8 @@ export default function AssessmentRequestPage() {
                 <div>
                   <strong>Simple public access</strong>
                   <span>
-                    No account login, registration, or intern-profile lookup is
-                    required to request an assessment.
+                    No account login, registration, or intern-profile to request
+                    an assessment.
                   </span>
                 </div>
               </div>
@@ -1156,7 +1156,7 @@ export default function AssessmentRequestPage() {
                   Assessment request portal
                 </span>
 
-                <span>VELOOP Rewards</span>
+                <span>VELoop Consultancy Services (VLCS)</span>
               </div>
             </div>
           </section>
