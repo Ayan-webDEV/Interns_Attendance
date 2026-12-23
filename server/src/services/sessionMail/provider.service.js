@@ -88,6 +88,7 @@ function safeHttpUrl(value, data) {
   }
 }
 
+
 // function renderInternshipCompletionDetails(data = {}) {
 //   const rows = [
 //     ["Intern Name", data.internName],
@@ -836,16 +837,20 @@ function renderInternshipCompletionDetails(data = {}) {
                 href="${esc(safeContactUrl)}"
                 style="
                   display:inline-block;
-                  padding:11px 16px;
-                  border-radius:8px;
-                  background:#176847;
-                  color:#ffffff;
+                  padding:14px 22px;
+                  border:1px solid #14583C;
+                  border-radius:9px;
+                  background-color:#176847 !important;
+                  background-image:linear-gradient(#176847,#176847) !important;
+                  color:#FFFFFF !important;
+                  -webkit-text-fill-color:#FFFFFF;
                   text-decoration:none;
-                  font-size:12px;
-                  font-weight:700;
+                  font-size:14px;
+                  line-height:1.4;
+                  font-weight:800;
                 "
               >
-                Need Assistance
+                Need Assistance?
               </a>
             `
             : ""
@@ -865,13 +870,13 @@ function renderInternshipCompletionDetails(data = {}) {
   `;
 }
 
+
 function renderInternshipRegistrationDetails(data = {}) {
-  const safeValue = (value) =>
-    escapeHtml(
-      value === undefined || value === null || String(value).trim() === ""
-        ? "Not available"
-        : String(value),
-    );
+  const safeValue = (value) => escapeHtml(
+    value === undefined || value === null || String(value).trim() === ""
+      ? "Not available"
+      : String(value),
+  );
 
   const cards = [
     ["Full Name", data.fullName || data.internName],
@@ -885,23 +890,20 @@ function renderInternshipRegistrationDetails(data = {}) {
     ["Scheduled Working Days", data.scheduledWorkingDays],
     ["Sessions Per Day", data.sessionsPerDay],
     ["Total Planned Sessions", data.totalPlannedSessions],
-    [
-      "Minimum Attendance Required",
-      `${Number(data.minimumAttendancePercentage || 75)}%`,
-    ],
+    ["Minimum Attendance Required", `${Number(data.minimumAttendancePercentage || 75)}%`],
     ["Minimum Sessions You Must Attend", data.minimumSessionsRequired],
   ];
 
   // Email clients do not consistently support Flexbox. Use presentation
   // tables so the two-column card layout is stable in Gmail, Outlook and mobile.
   const renderCard = ([label, value]) => `
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border:1px solid #dce8df;border-radius:10px;background:#ffffff;border-collapse:separate;">
+    <table class="registration-detail-card" role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#FFFFFF" style="width:100%;border:1px solid #DCE8DF;border-radius:10px;background-color:#FFFFFF !important;background-image:linear-gradient(#FFFFFF,#FFFFFF) !important;border-collapse:separate;color:#176847 !important;color-scheme:light;">
       <tr>
-        <td valign="top" style="padding:12px 12px 13px;">
-          <div style="margin:0 0 7px;color:#758278;font-size:10px;line-height:1.45;font-weight:700;letter-spacing:.45px;text-transform:uppercase;">
+        <td class="registration-detail-card-cell" valign="top" bgcolor="#FFFFFF" style="padding:13px 13px 14px;background-color:#FFFFFF !important;background-image:linear-gradient(#FFFFFF,#FFFFFF) !important;color:#176847 !important;color-scheme:light;">
+          <div class="registration-label" style="margin:0 0 7px;color:#66736B !important;-webkit-text-fill-color:#66736B;font-size:11px;line-height:1.5;font-weight:700;letter-spacing:.45px;text-transform:uppercase;">
             ${safeValue(label)}
           </div>
-          <div style="color:#183e2b;font-size:14px;line-height:1.45;font-weight:800;word-break:break-word;overflow-wrap:anywhere;">
+          <div class="registration-value" style="color:#176847 !important;-webkit-text-fill-color:#176847;font-size:15px;line-height:1.5;font-weight:800;word-break:break-word;overflow-wrap:anywhere;">
             ${safeValue(value)}
           </div>
         </td>
@@ -912,7 +914,9 @@ function renderInternshipRegistrationDetails(data = {}) {
   const cardRows = [];
   for (let index = 0; index < cards.length; index += 2) {
     const leftCard = renderCard(cards[index]);
-    const rightCard = cards[index + 1] ? renderCard(cards[index + 1]) : "";
+    const rightCard = cards[index + 1]
+      ? renderCard(cards[index + 1])
+      : "";
 
     cardRows.push(`
       <tr>
@@ -931,45 +935,40 @@ function renderInternshipRegistrationDetails(data = {}) {
     ["Refund Policy", "https://www.veloopconsultancy.com/policies#refund"],
     ["Privacy Policy", "https://www.veloopconsultancy.com/policies#privacy"],
     ["Terms & Conditions", "https://www.veloopconsultancy.com/policies#terms"],
-    [
-      "Certificate Processing Policy",
-      "https://www.veloopconsultancy.com/policies#certification",
-    ],
+    ["Certificate Processing Policy", "https://www.veloopconsultancy.com/policies#certification"],
     ["Stipend Policy", "https://www.veloopconsultancy.com/policies#stipend"],
     ["Program Overview", "https://www.veloopconsultancy.com/policies#overview"],
   ];
 
-  const policyHtml = policyLinks
-    .map(
-      ([label, url]) => `
+  const policyHtml = policyLinks.map(([label, url]) => `
     <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" style="
       display:inline-block;
       margin:5px 6px 5px 0;
       padding:9px 11px;
       border:1px solid #d5e4d8;
       border-radius:7px;
-      background:#ffffff;
-      color:#176847;
-      font-size:11px;
+      background-color:#FFFFFF !important;
+      background-image:linear-gradient(#FFFFFF,#FFFFFF) !important;
+      color:#176847 !important;
+      -webkit-text-fill-color:#176847;
+      font-size:12px;
       line-height:1.35;
       font-weight:700;
       text-decoration:none;
     ">${safeValue(label)} ↗</a>
-  `,
-    )
-    .join("");
+  `).join("");
 
   return `
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border:1px solid #d9e6dc;border-radius:14px;background:#f7faf7;border-collapse:separate;">
+    <table class="registration-profile-panel" role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#F1F7F2" style="width:100%;border:1px solid #D9E6DC;border-radius:14px;background-color:#F1F7F2 !important;background-image:linear-gradient(#F1F7F2,#F1F7F2) !important;border-collapse:separate;color:#26382D !important;color-scheme:light;">
       <tr>
-        <td style="padding:19px;">
-          <div style="margin:0 0 5px;color:#176847;font-size:10px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;">
+        <td class="registration-profile-panel-cell" bgcolor="#F1F7F2" style="padding:19px;background-color:#F1F7F2 !important;background-image:linear-gradient(#F1F7F2,#F1F7F2) !important;color:#26382D !important;color-scheme:light;">
+          <div class="registration-eyebrow" style="margin:0 0 5px;color:#176847 !important;-webkit-text-fill-color:#176847;font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;">
             YOUR REGISTRATION PROFILE
           </div>
-          <h2 style="margin:0 0 8px;color:#193f2c;font-size:19px;line-height:1.35;">
+          <h2 class="registration-heading" style="margin:0 0 8px;color:#193F2C !important;-webkit-text-fill-color:#193F2C;font-size:20px;line-height:1.4;">
             Internship Details &amp; Attendance Requirements
           </h2>
-          <p style="margin:0 0 11px;color:#66746a;font-size:12px;line-height:1.7;">
+          <p class="registration-copy" style="margin:0 0 11px;color:#59675D !important;-webkit-text-fill-color:#59675D;font-size:13px;line-height:1.7;">
             These details are taken from your registered profile and assigned internship group. Please review them and contact an administrator in your WhatsApp group if anything appears incorrect.
           </p>
 
@@ -977,25 +976,25 @@ function renderInternshipRegistrationDetails(data = {}) {
             ${cardRows.join("")}
           </table>
 
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin-top:11px;border:1px solid #d8e8dc;border-radius:10px;background:#eaf4ed;border-collapse:separate;">
-            <tr><td style="padding:15px;">
-              <h3 style="margin:0 0 7px;color:#1d5638;font-size:14px;line-height:1.4;">Your participation matters</h3>
-              <p style="margin:0 0 8px;color:#385444;font-size:12px;line-height:1.75;">
+          <table class="registration-participation-panel" role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#E8F3EB" style="width:100%;margin-top:11px;border:1px solid #C8DFCE;border-radius:10px;background-color:#E8F3EB !important;background-image:linear-gradient(#E8F3EB,#E8F3EB) !important;border-collapse:separate;color:#26382D !important;color-scheme:light;">
+            <tr><td class="registration-participation-cell" bgcolor="#E8F3EB" style="padding:16px;background-color:#E8F3EB !important;background-image:linear-gradient(#E8F3EB,#E8F3EB) !important;color:#26382D !important;color-scheme:light;">
+              <h3 class="registration-participation-heading" style="margin:0 0 8px;color:#174A31 !important;-webkit-text-fill-color:#174A31;font-size:15px;line-height:1.45;font-weight:800;">Your participation matters</h3>
+              <p class="registration-participation-copy" style="margin:0 0 9px;color:#26382D !important;-webkit-text-fill-color:#26382D;font-size:13px;line-height:1.75;">
                 You are expected to regularly share your project progress, work updates and relevant outcomes. Responding in the WhatsApp group and discussing your projects with other interns is encouraged and appreciated.
               </p>
-              <p style="margin:0 0 8px;color:#385444;font-size:12px;line-height:1.75;">
+              <p class="registration-participation-copy" style="margin:0 0 9px;color:#26382D !important;-webkit-text-fill-color:#26382D;font-size:13px;line-height:1.75;">
                 Your work schedule has already been sent to the Notifications section of your dashboard. Open the notifications, download the schedule and follow it strictly. Do not miss scheduled sessions. Missed sessions and poor participation can affect your stipend evaluation and overall performance evaluation.
               </p>
-              <p style="margin:0;color:#385444;font-size:12px;line-height:1.75;">
+              <p class="registration-participation-copy" style="margin:0;color:#26382D !important;-webkit-text-fill-color:#26382D;font-size:13px;line-height:1.75;">
                 If you face an issue or require project assets, tools or other resources, ask the administrators directly in your WhatsApp group so the team can guide you.
               </p>
             </td></tr>
           </table>
 
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin-top:16px;border:1px solid #e1e8e2;border-radius:10px;background:#ffffff;border-collapse:separate;">
-            <tr><td style="padding:15px;">
-              <h3 style="margin:0 0 7px;color:#234b34;font-size:14px;">Important Policies &amp; Programme Information</h3>
-              <p style="margin:0 0 8px;color:#738075;font-size:11px;line-height:1.6;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#FFFFFF" style="width:100%;margin-top:16px;border:1px solid #e1e8e2;border-radius:10px;background-color:#FFFFFF !important;border-collapse:separate;">
+            <tr><td bgcolor="#FFFFFF" style="padding:15px;background-color:#FFFFFF !important;color:#26382D !important;">
+              <h3 style="margin:0 0 7px;color:#234B34 !important;-webkit-text-fill-color:#234B34;font-size:14px;">Important Policies &amp; Programme Information</h3>
+              <p style="margin:0 0 8px;color:#68756C !important;-webkit-text-fill-color:#68756C;font-size:11px;line-height:1.6;">
                 Please read these policies carefully and keep them available throughout your internship.
               </p>
               <div>${policyHtml}</div>
@@ -1020,10 +1019,9 @@ function renderInternshipProgressDetails(data = {}) {
   const pending = safeCount(data.totalPendingSessions);
   const conducted = safeCount(data.totalSessionsConducted);
   const percentageValue = Number(data.overallAttendancePercentage);
-  const percentage =
-    Number.isFinite(percentageValue) && percentageValue >= 0
-      ? `${percentageValue.toFixed(2)}%`
-      : "Not available";
+  const percentage = Number.isFinite(percentageValue) && percentageValue >= 0
+    ? `${percentageValue.toFixed(2)}%`
+    : "Not available";
 
   const remaining = data.sessionsRemaining ?? data.remainingSessions;
   const duration =
@@ -1039,31 +1037,18 @@ function renderInternshipProgressDetails(data = {}) {
 
   const rows = [
     ["Total Sessions Conducted", conducted],
-    [
-      "Total Planned Sessions",
-      data.totalPlannedSessions === null ||
-      data.totalPlannedSessions === undefined
-        ? "Not available"
-        : safeCount(data.totalPlannedSessions),
-    ],
+    ["Total Planned Sessions", data.totalPlannedSessions === null || data.totalPlannedSessions === undefined ? "Not available" : safeCount(data.totalPlannedSessions)],
     ["Sessions Attended", attended],
     ["Sessions Missed", missed],
     ["Sessions Pending Approval", pending],
     ["Overall Attendance", percentage],
-    [
-      "Sessions Remaining",
-      remaining === null || remaining === undefined
-        ? "Not available"
-        : safeCount(remaining),
-    ],
+    ["Sessions Remaining", remaining === null || remaining === undefined ? "Not available" : safeCount(remaining)],
     ["Internship Duration", duration],
     ["Internship Days Remaining", daysLeft],
     ["Internship End Date", data.internshipEndDate || "Not available"],
   ];
 
-  const tableRows = rows
-    .map(
-      ([label, value]) => `
+  const tableRows = rows.map(([label, value]) => `
     <tr>
       <td style="padding:10px 11px;border-bottom:1px solid #e8eee8;color:#68756c;font-size:12px;">
         ${safeLabel(label)}
@@ -1072,9 +1057,7 @@ function renderInternshipProgressDetails(data = {}) {
         ${safeLabel(value)}
       </td>
     </tr>
-  `,
-    )
-    .join("");
+  `).join("");
 
   return `
     <div style="margin:22px 0;padding:17px;border:1px solid #e0e8df;border-radius:11px;background:#fbfdfb;font-family:Arial,Helvetica,sans-serif;">
@@ -1090,6 +1073,7 @@ function renderInternshipProgressDetails(data = {}) {
     </div>
   `;
 }
+
 
 function renderNeedAssistanceBlock(templateKey, templateData = {}) {
   const supportEmail = getSessionMailSupportEmail();
@@ -1119,16 +1103,20 @@ function renderNeedAssistanceBlock(templateKey, templateData = {}) {
         href="${escapeHtml(supportUrl)}"
         style="
           display:inline-block;
-          padding:11px 17px;
-          border-radius:8px;
-          background:#176847;
-          color:#ffffff;
+          padding:14px 22px;
+          border:1px solid #14583C;
+          border-radius:9px;
+          background-color:#176847 !important;
+          background-image:linear-gradient(#176847,#176847) !important;
+          color:#FFFFFF !important;
+          -webkit-text-fill-color:#FFFFFF;
           text-decoration:none;
-          font-size:12px;
-          font-weight:700;
+          font-size:14px;
+          line-height:1.4;
+          font-weight:800;
         "
       >
-        Need Assistance
+        Need Assistance?
       </a>
       <p style="margin:9px 0 0;color:#849087;font-size:11px;">
         ${escapeHtml(supportEmail)}
@@ -1156,10 +1144,9 @@ export function renderSessionMail(template, templateData = {}) {
 
   // Registration confirmation has its own programme/profile card layout.
   // All other non-completion session mails receive the shared progress block.
-  const progressDetailsHtml =
-    isCompletionEmail || isRegistrationEmail
-      ? ""
-      : renderInternshipProgressDetails(templateData);
+  const progressDetailsHtml = isCompletionEmail || isRegistrationEmail
+    ? ""
+    : renderInternshipProgressDetails(templateData);
 
   // Completion has its own assistance CTA; all other templates share this one.
   const needAssistanceHtml = isCompletionEmail
@@ -1210,7 +1197,9 @@ export function renderSessionMail(template, templateData = {}) {
 
   // const ctaLabel = interpolate(fields.ctaLabel, templateData).trim();
   // const ctaUrl = safeHttpUrl(fields.ctaUrl, templateData);
-  const ctaLabel = interpolate(fields.ctaLabel, templateData).trim();
+  const ctaLabel = isRegistrationEmail
+    ? "Download Your Schedule"
+    : interpolate(fields.ctaLabel, templateData).trim();
 
   const configuredCtaUrl = safeHttpUrl(fields.ctaUrl, templateData);
 
@@ -1233,11 +1222,13 @@ export function renderSessionMail(template, templateData = {}) {
             rel="noopener noreferrer"
             style="
               display:inline-block;
-              padding:13px 22px;
+              padding:14px 24px;
+              border:1px solid ${buttonColor};
               border-radius:8px;
-              background:${buttonColor};
-              color:${buttonTextColor};
-              margin-bottom:17px;
+              background-color:${buttonColor} !important;
+              background-image:linear-gradient(${buttonColor},${buttonColor}) !important;
+              color:${buttonTextColor} !important;
+              -webkit-text-fill-color:${buttonTextColor};
               font-size:14px;
               font-weight:700;
               text-decoration:none;
@@ -1295,33 +1286,62 @@ export function renderSessionMail(template, templateData = {}) {
       <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="color-scheme" content="light only" />
+        <meta name="supported-color-schemes" content="light" />
         <title>${escapeHtml(subject)}</title>
         <style>
+          :root { color-scheme:light only; supported-color-schemes:light; }
+          html, body, table, td, div, p, h1, h2, h3, a { color-scheme:light; }
+          body, .email-shell, .email-main { color-scheme:light; }
           .email-shell { width:100% !important; max-width:640px !important; }
+          .registration-profile-panel, .registration-profile-panel-cell { background-color:#F1F7F2 !important; background-image:linear-gradient(#F1F7F2,#F1F7F2) !important; }
+          .registration-detail-card, .registration-detail-card-cell { background-color:#FFFFFF !important; background-image:linear-gradient(#FFFFFF,#FFFFFF) !important; }
+          .registration-label { color:#66736B !important; -webkit-text-fill-color:#66736B !important; }
+          .registration-value { color:#176847 !important; -webkit-text-fill-color:#176847 !important; }
+          .registration-participation-panel, .registration-participation-cell { background-color:#E8F3EB !important; background-image:linear-gradient(#E8F3EB,#E8F3EB) !important; }
+          .registration-participation-heading { color:#174A31 !important; -webkit-text-fill-color:#174A31 !important; }
+          .registration-participation-copy { color:#26382D !important; -webkit-text-fill-color:#26382D !important; }
+          [data-ogsc] .registration-detail-card, [data-ogsc] .registration-detail-card-cell { background-color:#FFFFFF !important; background-image:linear-gradient(#FFFFFF,#FFFFFF) !important; }
+          [data-ogsc] .registration-label { color:#66736B !important; -webkit-text-fill-color:#66736B !important; }
+          [data-ogsc] .registration-value { color:#176847 !important; -webkit-text-fill-color:#176847 !important; }
+          [data-ogsc] .registration-participation-panel, [data-ogsc] .registration-participation-cell { background-color:#E8F3EB !important; background-image:linear-gradient(#E8F3EB,#E8F3EB) !important; }
+          [data-ogsc] .registration-participation-copy { color:#26382D !important; -webkit-text-fill-color:#26382D !important; }
+          @media (prefers-color-scheme: dark) {
+            .registration-profile-panel, .registration-profile-panel-cell { background-color:#F1F7F2 !important; background-image:linear-gradient(#F1F7F2,#F1F7F2) !important; color:#26382D !important; }
+            .registration-detail-card, .registration-detail-card-cell { background-color:#FFFFFF !important; background-image:linear-gradient(#FFFFFF,#FFFFFF) !important; color:#176847 !important; }
+            .registration-label { color:#66736B !important; -webkit-text-fill-color:#66736B !important; }
+            .registration-value { color:#176847 !important; -webkit-text-fill-color:#176847 !important; }
+            .registration-participation-panel, .registration-participation-cell { background-color:#E8F3EB !important; background-image:linear-gradient(#E8F3EB,#E8F3EB) !important; }
+            .registration-participation-heading { color:#174A31 !important; -webkit-text-fill-color:#174A31 !important; }
+            .registration-participation-copy { color:#26382D !important; -webkit-text-fill-color:#26382D !important; }
+          }
           @media only screen and (max-width:640px) {
             .email-shell { width:100% !important; max-width:100% !important; }
             .email-main { padding:22px 16px !important; }
+            .registration-profile-panel-cell { padding:16px !important; }
+            .registration-label { font-size:12px !important; }
+            .registration-value { font-size:16px !important; }
+            .registration-copy, .registration-participation-copy { font-size:14px !important; }
+            .registration-heading { font-size:21px !important; }
+            .registration-participation-heading { font-size:16px !important; }
+            .registration-detail-card-cell { padding:13px 11px 14px !important; }
           }
         </style>
       </head>
 
-      <body style="margin:0;padding:0;background:${backgroundColor};font-family:${fontFamily};color:#182230;">
+      <body class="body" style="margin:0;padding:0;background-color:${backgroundColor};font-family:${fontFamily};color:#182230;color-scheme:light;">
         ${preheader}
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="${backgroundColor}" style="width:100%;background:${backgroundColor};border-collapse:collapse;">
           <tr>
             <td align="center" valign="top" style="padding:24px 10px;">
               <table role="presentation" class="email-shell" width="640" align="center" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:640px;margin:0 auto;border-collapse:separate;">
-                ${
-                  testBannerHtml
-                    ? `
+                ${testBannerHtml ? `
                   <tr>
                     <td style="padding:0 0 16px;">
                       ${testBannerHtml}
                     </td>
                   </tr>
-                `
-                    : ""
-                }
+                ` : ""}
                 <tr>
                   <td class="email-main" style="padding:32px 30px;background:#ffffff;border-radius:14px;border-top:5px solid ${accentColor};">
                     ${
@@ -1426,10 +1446,9 @@ async function ensureProgressTemplateData(queueItem, templateData) {
 
   const sessionDate = normalizeDateKey(templateData.sessionDate);
   const sessionNumber = Number(templateData.sessionNumber);
-  const throughAttendance =
-    sessionDate && [1, 2].includes(sessionNumber)
-      ? { dateKey: sessionDate, sessionNumber }
-      : null;
+  const throughAttendance = sessionDate && [1, 2].includes(sessionNumber)
+    ? { dateKey: sessionDate, sessionNumber }
+    : null;
 
   const progress = buildInternshipProgressSnapshot({
     user,
@@ -1444,7 +1463,8 @@ async function ensureProgressTemplateData(queueItem, templateData) {
     internName: templateData.internName || user.name || "Intern",
     internId: templateData.internId || user.internId || "",
     domain: templateData.domain || user.domain || "General",
-    groupName: templateData.groupName || user.group?.name || "",
+    groupName:
+      templateData.groupName || user.group?.name || "",
     ...progress,
   };
 }
@@ -1527,10 +1547,7 @@ export async function sendBrevoEmail({ api, queueItem, template }) {
     }
   }
 
-  const assistanceRequiredSections = [
-    "Need Assistance",
-    getSessionMailSupportEmail(),
-  ];
+  const assistanceRequiredSections = ["Need Assistance", getSessionMailSupportEmail()];
   const missingAssistanceSections = assistanceRequiredSections.filter(
     (section) => !rendered.htmlContent.includes(section),
   );
@@ -1602,8 +1619,7 @@ export async function sendBrevoEmail({ api, queueItem, template }) {
     ];
 
     const missingRegistrationSections = requiredRegistrationSections.filter(
-      (section) =>
-        !rendered.htmlContent.toLowerCase().includes(section.toLowerCase()),
+      (section) => !rendered.htmlContent.toLowerCase().includes(section.toLowerCase()),
     );
 
     if (missingRegistrationSections.length) {
