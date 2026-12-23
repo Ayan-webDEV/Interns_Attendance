@@ -1307,6 +1307,12 @@ export function renderSessionMail(template, templateData = {}) {
           /* Preserve the existing system light/dark appearance. Only the two
              requested text targets change to white in dark mode. */
           @media (prefers-color-scheme: dark) {
+            .email-main {
+              background-color: #151c18 !important;
+            }
+            [data-ogsb] .email-main {
+              background-color: #151c18 !important;
+            }
             .registration-heading {
               color:#FFFFFF !important;
               -webkit-text-fill-color:#FFFFFF !important;
