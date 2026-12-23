@@ -890,38 +890,41 @@ function renderInternshipRegistrationDetails(data = {}) {
     ["Minimum Sessions You Must Attend", data.minimumSessionsRequired],
   ];
 
-  const cardsHtml = cards.map(([label, value]) => `
-    <div class="registration-card" style="
-      box-sizing:border-box;
-      display:inline-block;
-      vertical-align:top;
-      width:31%;
-      min-width:150px;
-      margin:0 0.7% 10px;
-      padding:13px 13px 14px;
-      border:1px solid #dce8df;
-      border-radius:10px;
-      background:#ffffff;
-    ">
-      <div style="
-        margin:0 0 7px;
-        color:#758278;
-        font-size:10px;
-        line-height:1.45;
-        font-weight:700;
-        letter-spacing:.45px;
-        text-transform:uppercase;
-      ">${safeValue(label)}</div>
-      <div style="
-        color:#183e2b;
-        font-size:14px;
-        line-height:1.45;
-        font-weight:800;
-        overflow-wrap:anywhere;
-        word-break:break-word;
-      ">${safeValue(value)}</div>
-    </div>
-  `).join("");
+  // Email clients do not consistently support Flexbox. Use presentation
+  // tables so the two-column card layout is stable in Gmail, Outlook and mobile.
+  const renderCard = ([label, value]) => `
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border:1px solid #dce8df;border-radius:10px;background:#ffffff;border-collapse:separate;">
+      <tr>
+        <td valign="top" style="padding:12px 12px 13px;">
+          <div style="margin:0 0 7px;color:#758278;font-size:10px;line-height:1.45;font-weight:700;letter-spacing:.45px;text-transform:uppercase;">
+            ${safeValue(label)}
+          </div>
+          <div style="color:#183e2b;font-size:14px;line-height:1.45;font-weight:800;word-break:break-word;overflow-wrap:anywhere;">
+            ${safeValue(value)}
+          </div>
+        </td>
+      </tr>
+    </table>
+  `;
+
+  const cardRows = [];
+  for (let index = 0; index < cards.length; index += 2) {
+    const leftCard = renderCard(cards[index]);
+    const rightCard = cards[index + 1]
+      ? renderCard(cards[index + 1])
+      : "";
+
+    cardRows.push(`
+      <tr>
+        <td width="50%" valign="top" style="width:50%;padding:4px;">
+          ${leftCard}
+        </td>
+        <td width="50%" valign="top" style="width:50%;padding:4px;">
+          ${rightCard || "&nbsp;"}
+        </td>
+      </tr>
+    `);
+  }
 
   // These policy URLs are intentionally hardcoded as requested.
   const policyLinks = [
@@ -950,52 +953,52 @@ function renderInternshipRegistrationDetails(data = {}) {
   `).join("");
 
   return `
-    <div style="
-      margin:23px 0;
-      padding:19px;
-      border:1px solid #d9e6dc;
-      border-radius:14px;
-      background:#f7faf7;
-      font-family:Arial,Helvetica,sans-serif;
-    ">
-      <div style="margin:0 0 5px;color:#176847;font-size:10px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;">
-        YOUR REGISTRATION PROFILE
-      </div>
-      <h2 style="margin:0 0 8px;color:#193f2c;font-size:19px;line-height:1.35;">
-        Internship Details &amp; Attendance Requirements
-      </h2>
-      <p style="margin:0 0 15px;color:#66746a;font-size:12px;line-height:1.7;">
-        These details are taken from your registered profile and assigned internship group. Please review them and contact an administrator in your WhatsApp group if anything appears incorrect.
-      </p>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border:1px solid #d9e6dc;border-radius:14px;background:#f7faf7;border-collapse:separate;">
+      <tr>
+        <td style="padding:19px;">
+          <div style="margin:0 0 5px;color:#176847;font-size:10px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;">
+            YOUR REGISTRATION PROFILE
+          </div>
+          <h2 style="margin:0 0 8px;color:#193f2c;font-size:19px;line-height:1.35;">
+            Internship Details &amp; Attendance Requirements
+          </h2>
+          <p style="margin:0 0 11px;color:#66746a;font-size:12px;line-height:1.7;">
+            These details are taken from your registered profile and assigned internship group. Please review them and contact an administrator in your WhatsApp group if anything appears incorrect.
+          </p>
 
-      <div class="registration-card-grid" style="display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;">
-        ${cardsHtml}
-      </div>
+          <table class="registration-card-grid" role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;table-layout:fixed;border-collapse:collapse;">
+            ${cardRows.join("")}
+          </table>
 
-      <div style="margin:11px 0 0;padding:15px;border:1px solid #d8e8dc;border-radius:10px;background:#eaf4ed;">
-        <h3 style="margin:0 0 7px;color:#1d5638;font-size:14px;line-height:1.4;">Your participation matters</h3>
-        <p style="margin:0 0 8px;color:#385444;font-size:12px;line-height:1.75;">
-          You are expected to regularly share your project progress, work updates and relevant outcomes. Responding in the WhatsApp group and discussing your projects with other interns is encouraged and appreciated.
-        </p>
-        <p style="margin:0 0 8px;color:#385444;font-size:12px;line-height:1.75;">
-          Your work schedule has already been sent to the Notifications section of your dashboard. Open the notifications, download the schedule and follow it strictly. Do not miss scheduled sessions. Missed sessions and poor participation can affect your stipend evaluation and overall performance evaluation.
-        </p>
-        <p style="margin:0;color:#385444;font-size:12px;line-height:1.75;">
-          If you face an issue or require project assets, tools or other resources, ask the administrators directly in your WhatsApp group so the team can guide you.
-        </p>
-      </div>
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin-top:11px;border:1px solid #d8e8dc;border-radius:10px;background:#eaf4ed;border-collapse:separate;">
+            <tr><td style="padding:15px;">
+              <h3 style="margin:0 0 7px;color:#1d5638;font-size:14px;line-height:1.4;">Your participation matters</h3>
+              <p style="margin:0 0 8px;color:#385444;font-size:12px;line-height:1.75;">
+                You are expected to regularly share your project progress, work updates and relevant outcomes. Responding in the WhatsApp group and discussing your projects with other interns is encouraged and appreciated.
+              </p>
+              <p style="margin:0 0 8px;color:#385444;font-size:12px;line-height:1.75;">
+                Your work schedule has already been sent to the Notifications section of your dashboard. Open the notifications, download the schedule and follow it strictly. Do not miss scheduled sessions. Missed sessions and poor participation can affect your stipend evaluation and overall performance evaluation.
+              </p>
+              <p style="margin:0;color:#385444;font-size:12px;line-height:1.75;">
+                If you face an issue or require project assets, tools or other resources, ask the administrators directly in your WhatsApp group so the team can guide you.
+              </p>
+            </td></tr>
+          </table>
 
-      <div style="margin:16px 0 0;padding:15px;border:1px solid #e1e8e2;border-radius:10px;background:#ffffff;">
-        <h3 style="margin:0 0 7px;color:#234b34;font-size:14px;">Important Policies &amp; Programme Information</h3>
-        <p style="margin:0 0 8px;color:#738075;font-size:11px;line-height:1.6;">
-          Please read these policies carefully and keep them available throughout your internship.
-        </p>
-        <div>${policyHtml}</div>
-      </div>
-    </div>
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin-top:16px;border:1px solid #e1e8e2;border-radius:10px;background:#ffffff;border-collapse:separate;">
+            <tr><td style="padding:15px;">
+              <h3 style="margin:0 0 7px;color:#234b34;font-size:14px;">Important Policies &amp; Programme Information</h3>
+              <p style="margin:0 0 8px;color:#738075;font-size:11px;line-height:1.6;">
+                Please read these policies carefully and keep them available throughout your internship.
+              </p>
+              <div>${policyHtml}</div>
+            </td></tr>
+          </table>
+        </td>
+      </tr>
+    </table>
   `;
 }
-
 function renderInternshipProgressDetails(data = {}) {
   const safeLabel = (value) => escapeHtml(value ?? "Not available");
   const safeCount = (value) => {
@@ -1269,129 +1272,73 @@ export function renderSessionMail(template, templateData = {}) {
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>${escapeHtml(subject)}</title>
-        ${isRegistrationEmail ? `
-          <style>
-            .registration-card-grid { display:flex !important; flex-wrap:wrap !important; gap:8px !important; }
-            .registration-card { flex:1 1 calc(33.333% - 10px); width:calc(33.333% - 10px); }
-            @media only screen and (max-width:520px) {
-              .registration-card { flex:0 0 calc(50% - 8px) !important; width:calc(50% - 8px) !important; min-width:0 !important; }
-            }
-          </style>
-        ` : ""}
+        <style>
+          .email-shell { width:100% !important; max-width:640px !important; }
+          @media only screen and (max-width:640px) {
+            .email-shell { width:100% !important; max-width:100% !important; }
+            .email-main { padding:22px 16px !important; }
+          }
+        </style>
       </head>
 
-      <body style="
-        margin:0;
-        padding:24px 10px;
-        background:${backgroundColor};
-        font-family:${fontFamily};
-        color:#182230;
-      ">
-
-        ${testBannerHtml}
+      <body style="margin:0;padding:0;background:${backgroundColor};font-family:${fontFamily};color:#182230;">
         ${preheader}
-
-        <table
-          role="presentation"
-          width="100%"
-          cellspacing="0"
-          cellpadding="0"
-          style="max-width:640px;margin:0 auto;"
-        >
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="${backgroundColor}" style="width:100%;background:${backgroundColor};border-collapse:collapse;">
           <tr>
-            <td style="
-              padding:32px 30px;
-              background:#ffffff;
-              border-radius:14px;
-              border-top:5px solid ${accentColor};
-            ">
-              ${
-                eyebrow
-                  ? `<div style="
-                      margin-bottom:14px;
-                      color:${accentColor};
-                      font-size:11px;
-                      font-weight:800;
-                      letter-spacing:1.5px;
-                      text-transform:uppercase;
-                    ">${eyebrow}</div>`
-                  : ""
-              }
-
-              ${
-                heading
-                  ? `<h1 style="
-                      margin:0 0 12px;
-                      font-size:27px;
-                      line-height:1.3;
-                      color:#172033;
-                    ">${heading}</h1>`
-                  : ""
-              }
-
-              ${
-                subheading
-                  ? `<div style="
-                      margin:0 0 20px;
-                      color:#536174;
-                      font-size:16px;
-                      line-height:1.6;
-                    ">${subheading}</div>`
-                  : ""
-              }
-
-              ${
-                paragraph
-                  ? `<div style="
-                      margin:0 0 17px;
-                      color:#344054;
-                      font-size:15px;
-                      line-height:1.8;
-                    ">${paragraph}</div>`
-                  : ""
-              }
-
-              ${
-                secondaryParagraph
-                  ? `<div style="
-                      margin:0 0 17px;
-                      color:#536174;
-                      font-size:14px;
-                      line-height:1.8;
-                    ">${secondaryParagraph}</div>`
-                  : ""
-              }
-
-              ${ctaHtml}
-              ${progressDetailsHtml}
-              ${completionDetailsHtml}
-              ${registrationDetailsHtml}
-              ${needAssistanceHtml}
-
-              ${
-                footer
-                  ? `<div style="
-                      margin-top:28px;
-                      padding-top:18px;
-                      border-top:1px solid #e8edf3;
-                      color:#788496;
-                      font-size:12px;
-                      line-height:1.7;
-                    ">${footer}</div>`
-                  : ""
-              }
-            </td>
-          </tr>
-
-          <tr>
-            <td style="
-              padding:18px 10px 0;
-              color:#8993a2;
-              font-size:11px;
-              text-align:center;
-              line-height:1.6;
-            ">
-              VELoop Rewards · Official Internship Communication
+            <td align="center" valign="top" style="padding:24px 10px;">
+              <table role="presentation" class="email-shell" width="640" align="center" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:640px;margin:0 auto;border-collapse:separate;">
+                ${testBannerHtml ? `
+                  <tr>
+                    <td style="padding:0 0 16px;">
+                      ${testBannerHtml}
+                    </td>
+                  </tr>
+                ` : ""}
+                <tr>
+                  <td class="email-main" style="padding:32px 30px;background:#ffffff;border-radius:14px;border-top:5px solid ${accentColor};">
+                    ${
+                      eyebrow
+                        ? `<div style="margin-bottom:14px;color:${accentColor};font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;">${eyebrow}</div>`
+                        : ""
+                    }
+                    ${
+                      heading
+                        ? `<h1 style="margin:0 0 12px;font-size:27px;line-height:1.3;color:#172033;">${heading}</h1>`
+                        : ""
+                    }
+                    ${
+                      subheading
+                        ? `<div style="margin:0 0 20px;color:#536174;font-size:16px;line-height:1.6;">${subheading}</div>`
+                        : ""
+                    }
+                    ${
+                      paragraph
+                        ? `<div style="margin:0 0 17px;color:#344054;font-size:15px;line-height:1.8;">${paragraph}</div>`
+                        : ""
+                    }
+                    ${
+                      secondaryParagraph
+                        ? `<div style="margin:0 0 17px;color:#536174;font-size:14px;line-height:1.8;">${secondaryParagraph}</div>`
+                        : ""
+                    }
+                    ${ctaHtml}
+                    ${progressDetailsHtml}
+                    ${completionDetailsHtml}
+                    ${registrationDetailsHtml}
+                    ${needAssistanceHtml}
+                    ${
+                      footer
+                        ? `<div style="margin-top:28px;padding-top:18px;border-top:1px solid #e8edf3;color:#788496;font-size:12px;line-height:1.7;">${footer}</div>`
+                        : ""
+                    }
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding:18px 10px 0;color:#8993a2;font-size:11px;text-align:center;line-height:1.6;">
+                    VELoop Rewards · Official Internship Communication
+                  </td>
+                </tr>
+              </table>
             </td>
           </tr>
         </table>

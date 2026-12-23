@@ -377,7 +377,7 @@ export default function SessionMailTestCenter() {
         <div className={styles.summaryCard}>
           <span>Available templates</span>
           <strong>
-            {scenarios.filter((item) => item.templateExists).length}/9
+            {scenarios.filter((item) => item.templateExists).length}/10
           </strong>
         </div>
       </div>
