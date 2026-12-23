@@ -88,7 +88,6 @@ function safeHttpUrl(value, data) {
   }
 }
 
-
 // function renderInternshipCompletionDetails(data = {}) {
 //   const rows = [
 //     ["Intern Name", data.internName],
@@ -866,13 +865,13 @@ function renderInternshipCompletionDetails(data = {}) {
   `;
 }
 
-
 function renderInternshipRegistrationDetails(data = {}) {
-  const safeValue = (value) => escapeHtml(
-    value === undefined || value === null || String(value).trim() === ""
-      ? "Not available"
-      : String(value),
-  );
+  const safeValue = (value) =>
+    escapeHtml(
+      value === undefined || value === null || String(value).trim() === ""
+        ? "Not available"
+        : String(value),
+    );
 
   const cards = [
     ["Full Name", data.fullName || data.internName],
@@ -886,7 +885,10 @@ function renderInternshipRegistrationDetails(data = {}) {
     ["Scheduled Working Days", data.scheduledWorkingDays],
     ["Sessions Per Day", data.sessionsPerDay],
     ["Total Planned Sessions", data.totalPlannedSessions],
-    ["Minimum Attendance Required", `${Number(data.minimumAttendancePercentage || 75)}%`],
+    [
+      "Minimum Attendance Required",
+      `${Number(data.minimumAttendancePercentage || 75)}%`,
+    ],
     ["Minimum Sessions You Must Attend", data.minimumSessionsRequired],
   ];
 
@@ -910,9 +912,7 @@ function renderInternshipRegistrationDetails(data = {}) {
   const cardRows = [];
   for (let index = 0; index < cards.length; index += 2) {
     const leftCard = renderCard(cards[index]);
-    const rightCard = cards[index + 1]
-      ? renderCard(cards[index + 1])
-      : "";
+    const rightCard = cards[index + 1] ? renderCard(cards[index + 1]) : "";
 
     cardRows.push(`
       <tr>
@@ -931,12 +931,17 @@ function renderInternshipRegistrationDetails(data = {}) {
     ["Refund Policy", "https://www.veloopconsultancy.com/policies#refund"],
     ["Privacy Policy", "https://www.veloopconsultancy.com/policies#privacy"],
     ["Terms & Conditions", "https://www.veloopconsultancy.com/policies#terms"],
-    ["Certificate Processing Policy", "https://www.veloopconsultancy.com/policies#certification"],
+    [
+      "Certificate Processing Policy",
+      "https://www.veloopconsultancy.com/policies#certification",
+    ],
     ["Stipend Policy", "https://www.veloopconsultancy.com/policies#stipend"],
     ["Program Overview", "https://www.veloopconsultancy.com/policies#overview"],
   ];
 
-  const policyHtml = policyLinks.map(([label, url]) => `
+  const policyHtml = policyLinks
+    .map(
+      ([label, url]) => `
     <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" style="
       display:inline-block;
       margin:5px 6px 5px 0;
@@ -950,7 +955,9 @@ function renderInternshipRegistrationDetails(data = {}) {
       font-weight:700;
       text-decoration:none;
     ">${safeValue(label)} ↗</a>
-  `).join("");
+  `,
+    )
+    .join("");
 
   return `
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border:1px solid #d9e6dc;border-radius:14px;background:#f7faf7;border-collapse:separate;">
@@ -1013,9 +1020,10 @@ function renderInternshipProgressDetails(data = {}) {
   const pending = safeCount(data.totalPendingSessions);
   const conducted = safeCount(data.totalSessionsConducted);
   const percentageValue = Number(data.overallAttendancePercentage);
-  const percentage = Number.isFinite(percentageValue) && percentageValue >= 0
-    ? `${percentageValue.toFixed(2)}%`
-    : "Not available";
+  const percentage =
+    Number.isFinite(percentageValue) && percentageValue >= 0
+      ? `${percentageValue.toFixed(2)}%`
+      : "Not available";
 
   const remaining = data.sessionsRemaining ?? data.remainingSessions;
   const duration =
@@ -1031,18 +1039,31 @@ function renderInternshipProgressDetails(data = {}) {
 
   const rows = [
     ["Total Sessions Conducted", conducted],
-    ["Total Planned Sessions", data.totalPlannedSessions === null || data.totalPlannedSessions === undefined ? "Not available" : safeCount(data.totalPlannedSessions)],
+    [
+      "Total Planned Sessions",
+      data.totalPlannedSessions === null ||
+      data.totalPlannedSessions === undefined
+        ? "Not available"
+        : safeCount(data.totalPlannedSessions),
+    ],
     ["Sessions Attended", attended],
     ["Sessions Missed", missed],
     ["Sessions Pending Approval", pending],
     ["Overall Attendance", percentage],
-    ["Sessions Remaining", remaining === null || remaining === undefined ? "Not available" : safeCount(remaining)],
+    [
+      "Sessions Remaining",
+      remaining === null || remaining === undefined
+        ? "Not available"
+        : safeCount(remaining),
+    ],
     ["Internship Duration", duration],
     ["Internship Days Remaining", daysLeft],
     ["Internship End Date", data.internshipEndDate || "Not available"],
   ];
 
-  const tableRows = rows.map(([label, value]) => `
+  const tableRows = rows
+    .map(
+      ([label, value]) => `
     <tr>
       <td style="padding:10px 11px;border-bottom:1px solid #e8eee8;color:#68756c;font-size:12px;">
         ${safeLabel(label)}
@@ -1051,7 +1072,9 @@ function renderInternshipProgressDetails(data = {}) {
         ${safeLabel(value)}
       </td>
     </tr>
-  `).join("");
+  `,
+    )
+    .join("");
 
   return `
     <div style="margin:22px 0;padding:17px;border:1px solid #e0e8df;border-radius:11px;background:#fbfdfb;font-family:Arial,Helvetica,sans-serif;">
@@ -1067,7 +1090,6 @@ function renderInternshipProgressDetails(data = {}) {
     </div>
   `;
 }
-
 
 function renderNeedAssistanceBlock(templateKey, templateData = {}) {
   const supportEmail = getSessionMailSupportEmail();
@@ -1134,9 +1156,10 @@ export function renderSessionMail(template, templateData = {}) {
 
   // Registration confirmation has its own programme/profile card layout.
   // All other non-completion session mails receive the shared progress block.
-  const progressDetailsHtml = isCompletionEmail || isRegistrationEmail
-    ? ""
-    : renderInternshipProgressDetails(templateData);
+  const progressDetailsHtml =
+    isCompletionEmail || isRegistrationEmail
+      ? ""
+      : renderInternshipProgressDetails(templateData);
 
   // Completion has its own assistance CTA; all other templates share this one.
   const needAssistanceHtml = isCompletionEmail
@@ -1214,6 +1237,7 @@ export function renderSessionMail(template, templateData = {}) {
               border-radius:8px;
               background:${buttonColor};
               color:${buttonTextColor};
+              margin-bottom:17px;
               font-size:14px;
               font-weight:700;
               text-decoration:none;
@@ -1287,13 +1311,17 @@ export function renderSessionMail(template, templateData = {}) {
           <tr>
             <td align="center" valign="top" style="padding:24px 10px;">
               <table role="presentation" class="email-shell" width="640" align="center" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:640px;margin:0 auto;border-collapse:separate;">
-                ${testBannerHtml ? `
+                ${
+                  testBannerHtml
+                    ? `
                   <tr>
                     <td style="padding:0 0 16px;">
                       ${testBannerHtml}
                     </td>
                   </tr>
-                ` : ""}
+                `
+                    : ""
+                }
                 <tr>
                   <td class="email-main" style="padding:32px 30px;background:#ffffff;border-radius:14px;border-top:5px solid ${accentColor};">
                     ${
@@ -1398,9 +1426,10 @@ async function ensureProgressTemplateData(queueItem, templateData) {
 
   const sessionDate = normalizeDateKey(templateData.sessionDate);
   const sessionNumber = Number(templateData.sessionNumber);
-  const throughAttendance = sessionDate && [1, 2].includes(sessionNumber)
-    ? { dateKey: sessionDate, sessionNumber }
-    : null;
+  const throughAttendance =
+    sessionDate && [1, 2].includes(sessionNumber)
+      ? { dateKey: sessionDate, sessionNumber }
+      : null;
 
   const progress = buildInternshipProgressSnapshot({
     user,
@@ -1415,8 +1444,7 @@ async function ensureProgressTemplateData(queueItem, templateData) {
     internName: templateData.internName || user.name || "Intern",
     internId: templateData.internId || user.internId || "",
     domain: templateData.domain || user.domain || "General",
-    groupName:
-      templateData.groupName || user.group?.name || "",
+    groupName: templateData.groupName || user.group?.name || "",
     ...progress,
   };
 }
@@ -1499,7 +1527,10 @@ export async function sendBrevoEmail({ api, queueItem, template }) {
     }
   }
 
-  const assistanceRequiredSections = ["Need Assistance", getSessionMailSupportEmail()];
+  const assistanceRequiredSections = [
+    "Need Assistance",
+    getSessionMailSupportEmail(),
+  ];
   const missingAssistanceSections = assistanceRequiredSections.filter(
     (section) => !rendered.htmlContent.includes(section),
   );
@@ -1571,7 +1602,8 @@ export async function sendBrevoEmail({ api, queueItem, template }) {
     ];
 
     const missingRegistrationSections = requiredRegistrationSections.filter(
-      (section) => !rendered.htmlContent.toLowerCase().includes(section.toLowerCase()),
+      (section) =>
+        !rendered.htmlContent.toLowerCase().includes(section.toLowerCase()),
     );
 
     if (missingRegistrationSections.length) {
