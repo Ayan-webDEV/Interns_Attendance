@@ -866,6 +866,136 @@ function renderInternshipCompletionDetails(data = {}) {
   `;
 }
 
+
+function renderInternshipRegistrationDetails(data = {}) {
+  const safeValue = (value) => escapeHtml(
+    value === undefined || value === null || String(value).trim() === ""
+      ? "Not available"
+      : String(value),
+  );
+
+  const cards = [
+    ["Full Name", data.fullName || data.internName],
+    ["Intern ID", data.internId],
+    ["Internship Domain", data.domain],
+    ["Group Name", data.groupName],
+    ["Group Code", data.groupCode || data.whatsappGroupCode],
+    ["Internship Start Date", data.internshipStartDate || data.startDate],
+    ["Internship Duration", data.internshipDuration || data.durationLabel],
+    ["Group Status", data.groupStatus],
+    ["Scheduled Working Days", data.scheduledWorkingDays],
+    ["Sessions Per Day", data.sessionsPerDay],
+    ["Total Planned Sessions", data.totalPlannedSessions],
+    ["Minimum Attendance Required", `${Number(data.minimumAttendancePercentage || 75)}%`],
+    ["Minimum Sessions You Must Attend", data.minimumSessionsRequired],
+  ];
+
+  const cardsHtml = cards.map(([label, value]) => `
+    <div class="registration-card" style="
+      box-sizing:border-box;
+      display:inline-block;
+      vertical-align:top;
+      width:31%;
+      min-width:150px;
+      margin:0 0.7% 10px;
+      padding:13px 13px 14px;
+      border:1px solid #dce8df;
+      border-radius:10px;
+      background:#ffffff;
+    ">
+      <div style="
+        margin:0 0 7px;
+        color:#758278;
+        font-size:10px;
+        line-height:1.45;
+        font-weight:700;
+        letter-spacing:.45px;
+        text-transform:uppercase;
+      ">${safeValue(label)}</div>
+      <div style="
+        color:#183e2b;
+        font-size:14px;
+        line-height:1.45;
+        font-weight:800;
+        overflow-wrap:anywhere;
+        word-break:break-word;
+      ">${safeValue(value)}</div>
+    </div>
+  `).join("");
+
+  // These policy URLs are intentionally hardcoded as requested.
+  const policyLinks = [
+    ["Refund Policy", "https://www.veloopconsultancy.com/policies#refund"],
+    ["Privacy Policy", "https://www.veloopconsultancy.com/policies#privacy"],
+    ["Terms & Conditions", "https://www.veloopconsultancy.com/policies#terms"],
+    ["Certificate Processing Policy", "https://www.veloopconsultancy.com/policies#certification"],
+    ["Stipend Policy", "https://www.veloopconsultancy.com/policies#stipend"],
+    ["Program Overview", "https://www.veloopconsultancy.com/policies#overview"],
+  ];
+
+  const policyHtml = policyLinks.map(([label, url]) => `
+    <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" style="
+      display:inline-block;
+      margin:5px 6px 5px 0;
+      padding:9px 11px;
+      border:1px solid #d5e4d8;
+      border-radius:7px;
+      background:#ffffff;
+      color:#176847;
+      font-size:11px;
+      line-height:1.35;
+      font-weight:700;
+      text-decoration:none;
+    ">${safeValue(label)} ↗</a>
+  `).join("");
+
+  return `
+    <div style="
+      margin:23px 0;
+      padding:19px;
+      border:1px solid #d9e6dc;
+      border-radius:14px;
+      background:#f7faf7;
+      font-family:Arial,Helvetica,sans-serif;
+    ">
+      <div style="margin:0 0 5px;color:#176847;font-size:10px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;">
+        YOUR REGISTRATION PROFILE
+      </div>
+      <h2 style="margin:0 0 8px;color:#193f2c;font-size:19px;line-height:1.35;">
+        Internship Details &amp; Attendance Requirements
+      </h2>
+      <p style="margin:0 0 15px;color:#66746a;font-size:12px;line-height:1.7;">
+        These details are taken from your registered profile and assigned internship group. Please review them and contact an administrator in your WhatsApp group if anything appears incorrect.
+      </p>
+
+      <div class="registration-card-grid" style="display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;">
+        ${cardsHtml}
+      </div>
+
+      <div style="margin:11px 0 0;padding:15px;border:1px solid #d8e8dc;border-radius:10px;background:#eaf4ed;">
+        <h3 style="margin:0 0 7px;color:#1d5638;font-size:14px;line-height:1.4;">Your participation matters</h3>
+        <p style="margin:0 0 8px;color:#385444;font-size:12px;line-height:1.75;">
+          You are expected to regularly share your project progress, work updates and relevant outcomes. Responding in the WhatsApp group and discussing your projects with other interns is encouraged and appreciated.
+        </p>
+        <p style="margin:0 0 8px;color:#385444;font-size:12px;line-height:1.75;">
+          Your work schedule has already been sent to the Notifications section of your dashboard. Open the notifications, download the schedule and follow it strictly. Do not miss scheduled sessions. Missed sessions and poor participation can affect your stipend evaluation and overall performance evaluation.
+        </p>
+        <p style="margin:0;color:#385444;font-size:12px;line-height:1.75;">
+          If you face an issue or require project assets, tools or other resources, ask the administrators directly in your WhatsApp group so the team can guide you.
+        </p>
+      </div>
+
+      <div style="margin:16px 0 0;padding:15px;border:1px solid #e1e8e2;border-radius:10px;background:#ffffff;">
+        <h3 style="margin:0 0 7px;color:#234b34;font-size:14px;">Important Policies &amp; Programme Information</h3>
+        <p style="margin:0 0 8px;color:#738075;font-size:11px;line-height:1.6;">
+          Please read these policies carefully and keep them available throughout your internship.
+        </p>
+        <div>${policyHtml}</div>
+      </div>
+    </div>
+  `;
+}
+
 function renderInternshipProgressDetails(data = {}) {
   const safeLabel = (value) => escapeHtml(value ?? "Not available");
   const safeCount = (value) => {
@@ -988,19 +1118,24 @@ export function renderSessionMail(template, templateData = {}) {
   }
 
   const isCompletionEmail = template.templateKey === "internship_completed";
+  const isRegistrationEmail =
+    template.templateKey === "internship_registration_completed";
 
   const completionDetailsHtml = isCompletionEmail
     ? renderInternshipCompletionDetails(templateData)
     : "";
 
-  // Every non-completion session mail receives the same profile-specific
-  // attendance and internship progress section.
-  const progressDetailsHtml = isCompletionEmail
+  const registrationDetailsHtml = isRegistrationEmail
+    ? renderInternshipRegistrationDetails(templateData)
+    : "";
+
+  // Registration confirmation has its own programme/profile card layout.
+  // All other non-completion session mails receive the shared progress block.
+  const progressDetailsHtml = isCompletionEmail || isRegistrationEmail
     ? ""
     : renderInternshipProgressDetails(templateData);
 
-  // Completion emails already include the same assistance CTA in their summary.
-  // All other current and future session templates receive it here automatically.
+  // Completion has its own assistance CTA; all other templates share this one.
   const needAssistanceHtml = isCompletionEmail
     ? ""
     : renderNeedAssistanceBlock(template.templateKey, templateData);
@@ -1134,6 +1269,15 @@ export function renderSessionMail(template, templateData = {}) {
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>${escapeHtml(subject)}</title>
+        ${isRegistrationEmail ? `
+          <style>
+            .registration-card-grid { display:flex !important; flex-wrap:wrap !important; gap:8px !important; }
+            .registration-card { flex:1 1 calc(33.333% - 10px); width:calc(33.333% - 10px); }
+            @media only screen and (max-width:520px) {
+              .registration-card { flex:0 0 calc(50% - 8px) !important; width:calc(50% - 8px) !important; min-width:0 !important; }
+            }
+          </style>
+        ` : ""}
       </head>
 
       <body style="
@@ -1221,6 +1365,7 @@ export function renderSessionMail(template, templateData = {}) {
               ${ctaHtml}
               ${progressDetailsHtml}
               ${completionDetailsHtml}
+              ${registrationDetailsHtml}
               ${needAssistanceHtml}
 
               ${
@@ -1365,13 +1510,24 @@ export async function sendBrevoEmail({ api, queueItem, template }) {
       ? queueItem.templateData
       : {};
 
-  if (queuedTemplateKey && queuedTemplateKey !== "internship_completed") {
+  const isRegistrationEmail =
+    queuedTemplateKey === "internship_registration_completed";
+
+  if (
+    queuedTemplateKey &&
+    queuedTemplateKey !== "internship_completed" &&
+    !isRegistrationEmail
+  ) {
     templateData = await ensureProgressTemplateData(queueItem, templateData);
   }
 
   const rendered = renderSessionMail(templateForRender, templateData);
 
-  if (queuedTemplateKey && queuedTemplateKey !== "internship_completed") {
+  if (
+    queuedTemplateKey &&
+    queuedTemplateKey !== "internship_completed" &&
+    !isRegistrationEmail
+  ) {
     const requiredProgressSections = [
       "Your Attendance &amp; Internship Progress",
       "Total Sessions Conducted",
@@ -1434,6 +1590,46 @@ export async function sendBrevoEmail({ api, queueItem, template }) {
     if (missingSections.length) {
       throw new Error(
         `Completion email rendering failed; missing required sections: ${missingSections.join(", ")}. No email was sent.`,
+      );
+    }
+  }
+
+  if (queuedTemplateKey === "internship_registration_completed") {
+    const requiredRegistrationSections = [
+      "Internship Details &amp; Attendance Requirements",
+      "Full Name",
+      "Intern ID",
+      "Internship Domain",
+      "Group Name",
+      "Group Code",
+      "Internship Start Date",
+      "Internship Duration",
+      "Group Status",
+      "Sessions Per Day",
+      "Total Planned Sessions",
+      "Minimum Attendance Required",
+      "Minimum Sessions You Must Attend",
+      "75%",
+      "download the schedule",
+      "WhatsApp group",
+      "stipend evaluation",
+      "Refund Policy",
+      "Privacy Policy",
+      "Terms &amp; Conditions",
+      "Certificate Processing Policy",
+      "Stipend Policy",
+      "Program Overview",
+      "Need Assistance",
+      getSessionMailSupportEmail(),
+    ];
+
+    const missingRegistrationSections = requiredRegistrationSections.filter(
+      (section) => !rendered.htmlContent.toLowerCase().includes(section.toLowerCase()),
+    );
+
+    if (missingRegistrationSections.length) {
+      throw new Error(
+        `Registration email rendering failed; missing required sections: ${missingRegistrationSections.join(", ")}. No email was sent.`,
       );
     }
   }

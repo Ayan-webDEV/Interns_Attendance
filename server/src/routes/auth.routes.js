@@ -20,6 +20,7 @@ import {
 
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { HttpError } from "../utils/httpError.js";
+import { queueInternshipRegistrationEmail } from "../services/sessionMail/registrationConfirmation.service.js";
 
 const router = Router();
 
@@ -702,9 +703,33 @@ router.post(
       throw error;
     }
 
+    // Registration is complete only after both the intern profile and
+    // welcome-bonus transaction have been persisted. Queue the confirmation
+    // after those writes so the email can only use the real saved profile.
+    let registrationEmailQueued = false;
+
+    try {
+      const emailResult = await queueInternshipRegistrationEmail(user._id);
+      registrationEmailQueued = Boolean(emailResult?.queueItem);
+    } catch (emailError) {
+      // The registration itself must remain successful if the separate
+      // Session Mail database/provider queue is temporarily unavailable.
+      console.error(
+        "[Auth] Registration completed, but confirmation email could not be queued:",
+        {
+          internId: user.internId,
+          message: emailError?.message || String(emailError),
+        },
+      );
+    }
+
     res.status(201).json({
       token: issue(user, "google"),
       user: publicUser(user),
+      registrationEmail: {
+        queued: registrationEmailQueued,
+        templateKey: "internship_registration_completed",
+      },
     });
   }),
 );

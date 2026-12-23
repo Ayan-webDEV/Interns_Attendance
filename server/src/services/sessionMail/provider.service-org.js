@@ -1,4 +1,8 @@
 import { decryptSecret } from "./crypto.service.js";
+import {
+  buildSessionMailSupportMailto,
+  getSessionMailSupportEmail,
+} from "./supportContact.js";
 import User from "../../models/User.js";
 import Attendance from "../../models/Attendance.js";
 import {
@@ -84,26 +88,6 @@ function safeHttpUrl(value, data) {
   }
 }
 
-function safeMailtoUrl(value) {
-  const candidate = String(value || "").trim();
-
-  if (!candidate) return "";
-
-  try {
-    const parsed = new URL(candidate);
-
-    if (
-      parsed.protocol !== "mailto:" ||
-      parsed.pathname.toLowerCase() !== "velooprewardsofficial@gmail.com"
-    ) {
-      return "";
-    }
-
-    return parsed.toString();
-  } catch {
-    return "";
-  }
-}
 
 // function renderInternshipCompletionDetails(data = {}) {
 //   const rows = [
@@ -214,7 +198,7 @@ function safeMailtoUrl(value) {
 //     : `
 //       <p style="font-size:13px;color:#536174;">
 //         Contact Admin:
-//         ${escapeHtml("velooprewardsofficial@gmail.com")}
+//         ${escapeHtml(getSessionMailSupportEmail())}
 //       </p>
 //     `;
 
@@ -342,29 +326,14 @@ function safeCompletionHttpUrl(value) {
   }
 }
 
-function safeCompletionContactUrl() {
-  const subject = encodeURIComponent(
-    "Internship completion assistance - VELoop Rewards",
-  );
-
-  const body = encodeURIComponent(
-    [
-      "Hello VELoop Rewards Admin,",
-      "",
-      "I have completed my internship and need assistance regarding certification.",
-      "",
-      "Please help me with my query.",
-      "",
-      "Thank you.",
-    ].join("\n"),
-  );
-
-  return (
-    "mailto:velooprewardsofficial@gmail.com" +
-    `?subject=${subject}&body=${body}`
-  );
+function safeCompletionContactUrl(data = {}) {
+  return buildSessionMailSupportMailto({
+    templateKey: "internship_completed",
+    templateData: data,
+    introMessage:
+      "I have completed my internship and need assistance regarding my completion, certification or attendance details.",
+  });
 }
-
 // function renderInternshipCompletionDetails(data = {}) {
 //   const rows = [
 //     ["Intern Name", data.internName],
@@ -567,7 +536,7 @@ function safeCompletionContactUrl() {
 //           color:#87948a;
 //           font-size:11px;
 //         ">
-//           velooprewardsofficial@gmail.com
+//           ${getSessionMailSupportEmail()}
 //         </p>
 
 //       </div>
@@ -706,7 +675,7 @@ function renderInternshipCompletionDetails(data = {}) {
     )
     .join("");
 
-  const safeContactUrl = safeCompletionContactUrl();
+  const safeContactUrl = safeCompletionContactUrl(data);
 
   return `
     <div style="
@@ -877,7 +846,7 @@ function renderInternshipCompletionDetails(data = {}) {
                   font-weight:700;
                 "
               >
-                Contact Admin
+                Need Assistance
               </a>
             `
             : ""
@@ -888,7 +857,7 @@ function renderInternshipCompletionDetails(data = {}) {
           color:#849087;
           font-size:11px;
         ">
-          velooprewardsofficial@gmail.com
+          ${escapeCompletionHtml(getSessionMailSupportEmail())}
         </p>
 
       </div>
@@ -966,6 +935,53 @@ function renderInternshipProgressDetails(data = {}) {
   `;
 }
 
+
+function renderNeedAssistanceBlock(templateKey, templateData = {}) {
+  const supportEmail = getSessionMailSupportEmail();
+  const supportUrl = buildSessionMailSupportMailto({
+    templateKey,
+    templateData,
+    introMessage:
+      "I received this VELoop Rewards internship/session email and need assistance.",
+  });
+
+  return `
+    <div style="
+      margin:20px 0 8px;
+      padding:17px 18px;
+      border:1px solid #dfe9e1;
+      border-radius:11px;
+      background:#f8fbf8;
+      font-family:Arial,Helvetica,sans-serif;
+    ">
+      <h3 style="margin:0 0 7px;color:#244b35;font-size:15px;line-height:1.4;">
+        Need assistance?
+      </h3>
+      <p style="margin:0 0 12px;color:#68756c;font-size:12px;line-height:1.7;">
+        Have a question about this session notification, attendance record or internship progress? Click below to open a pre-filled email to the VELoop Rewards support team.
+      </p>
+      <a
+        href="${escapeHtml(supportUrl)}"
+        style="
+          display:inline-block;
+          padding:11px 17px;
+          border-radius:8px;
+          background:#176847;
+          color:#ffffff;
+          text-decoration:none;
+          font-size:12px;
+          font-weight:700;
+        "
+      >
+        Need Assistance
+      </a>
+      <p style="margin:9px 0 0;color:#849087;font-size:11px;">
+        ${escapeHtml(supportEmail)}
+      </p>
+    </div>
+  `;
+}
+
 export function renderSessionMail(template, templateData = {}) {
   if (!template || !template.isActive) {
     throw new Error("The selected email template is missing or inactive.");
@@ -982,6 +998,12 @@ export function renderSessionMail(template, templateData = {}) {
   const progressDetailsHtml = isCompletionEmail
     ? ""
     : renderInternshipProgressDetails(templateData);
+
+  // Completion emails already include the same assistance CTA in their summary.
+  // All other current and future session templates receive it here automatically.
+  const needAssistanceHtml = isCompletionEmail
+    ? ""
+    : renderNeedAssistanceBlock(template.templateKey, templateData);
 
   const fields = template.fields || {};
   const design = template.design || {};
@@ -1199,6 +1221,7 @@ export function renderSessionMail(template, templateData = {}) {
               ${ctaHtml}
               ${progressDetailsHtml}
               ${completionDetailsHtml}
+              ${needAssistanceHtml}
 
               ${
                 footer
@@ -1373,6 +1396,17 @@ export async function sendBrevoEmail({ api, queueItem, template }) {
     }
   }
 
+  const assistanceRequiredSections = ["Need Assistance", getSessionMailSupportEmail()];
+  const missingAssistanceSections = assistanceRequiredSections.filter(
+    (section) => !rendered.htmlContent.includes(section),
+  );
+
+  if (missingAssistanceSections.length) {
+    throw new Error(
+      `Session email assistance rendering failed; missing: ${missingAssistanceSections.join(", ")}. No email was sent.`,
+    );
+  }
+
   if (queuedTemplateKey === "internship_completed") {
     const requiredSections = [
       "Your Internship Summary",
@@ -1390,7 +1424,7 @@ export async function sendBrevoEmail({ api, queueItem, template }) {
       "Overall Attendance",
       "Track My Overall Progress",
       "Important Internship Policies",
-      "Contact Admin",
+      "Need Assistance",
     ];
 
     const missingSections = requiredSections.filter(

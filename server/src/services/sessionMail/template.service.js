@@ -225,6 +225,36 @@ export const DEFAULT_SESSION_MAIL_TEMPLATES = [
     },
     isActive: true,
   },
+
+  {
+    templateKey: "internship_registration_completed",
+    category: "positive",
+    displayName: "Internship Registration Completed",
+    subject: "Welcome to VELoop Rewards, {{internName}} — your registration is confirmed",
+    fields: {
+      eyebrow: "REGISTRATION CONFIRMED",
+      heading: "Welcome to VELoop Rewards, {{internName}}!",
+      subheading: "Your internship registration has been completed successfully.",
+      paragraph:
+        "Hello {{internName}}, your registration is complete. Please review the programme details below carefully. Your group status is currently {{groupStatus}}.",
+      secondaryParagraph:
+        "At VELoop Rewards, you are expected to regularly share your project progress and work updates. Your work schedule has been sent to the Notifications section of your intern dashboard. Open Notifications, download the schedule and follow it strictly. Your programme includes {{sessionsPerDay}} sessions per working day and requires at least {{minimumAttendancePercentage}}% attendance (a minimum of {{minimumSessionsRequired}} sessions out of {{totalPlannedSessions}} planned sessions).",
+      ctaLabel: "Open Dashboard Notifications & Download Your Schedule",
+      ctaUrl: "{{notificationUrl}}",
+      footer:
+        "Please do not miss scheduled sessions. Attendance and participation are considered during stipend and overall performance evaluations. VELoop Rewards · People & Programmes",
+    },
+    design: {
+      layout: "onboarding",
+      accentColor: "#176847",
+      backgroundColor: "#f3f7f4",
+      surfaceColor: "#ffffff",
+      buttonColor: "#176847",
+      buttonTextColor: "#ffffff",
+      fontFamily: "Arial",
+    },
+    isActive: true,
+  },
 ];
 
 const ALLOWED_FIELD_NAMES = [

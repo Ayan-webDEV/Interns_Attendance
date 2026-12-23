@@ -1,3 +1,5 @@
+import { buildSessionMailSupportMailto } from "./supportContact.js";
+
 const DEFAULT_INTERN_DASHBOARD_URL =
   "https://veloop-attendance.vercel.app/intern/dashboard";
 
@@ -46,5 +48,8 @@ export const COMPLETION_POLICY_LINKS = Object.freeze({
 
   policiesUrl: "https://www.veloopconsultancy.com/policies",
 
-  contactAdminUrl: "mailto:velooprewardsofficial@gmail.com",
+  contactAdminUrl: buildSessionMailSupportMailto({
+    templateKey: "internship_completed",
+    introMessage: "I need assistance regarding my internship completion or certification.",
+  }),
 });

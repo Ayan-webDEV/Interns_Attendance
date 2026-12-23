@@ -15,6 +15,7 @@ import attendance32 from "./scenarios/attendance32.js";
 import attendance47 from "./scenarios/attendance47.js";
 import internshipHalfway from "./scenarios/internshipHalfway.js";
 import internshipCompleted from "./scenarios/internshipCompleted.js";
+import internshipRegistrationCompleted from "./scenarios/internshipRegistrationCompleted.js";
 import { getInternDashboardUrl } from "../completionLinks.js";
 import { buildInternshipProgressSnapshot } from "../progressSnapshot.service.js";
 
@@ -34,6 +35,7 @@ const SCENARIOS = [
   attendance47,
   internshipHalfway,
   internshipCompleted,
+  internshipRegistrationCompleted,
 ];
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -58,7 +60,7 @@ function getScenario(templateKey) {
 
   if (!scenario) {
     throw createError(
-      "Unknown test template. Select one of the nine supported scenarios.",
+      "Unknown test template. Select one of the ten supported scenarios.",
       400,
       "UNKNOWN_TEST_SCENARIO",
     );
@@ -96,13 +98,55 @@ function maskEmail(email) {
   return `${visible}@${domain}`;
 }
 
-function formatDate(date) {
-  return new Intl.DateTimeFormat("en-IN", {
-    timeZone: "Asia/Kolkata",
-    day: "2-digit",
-    month: "long",
-    year: "numeric",
-  }).format(date);
+const TEST_DATE_FORMATTER = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  day: "2-digit",
+  month: "long",
+  year: "numeric",
+});
+
+function parseTestDate(value) {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value;
+  }
+  if (typeof value === "number") {
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+  if (typeof value !== "string") return null;
+
+  const raw = value.trim();
+  if (!raw) return null;
+
+  const ymd = raw.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:$|[T\s])/);
+  if (ymd) {
+    const year = Number(ymd[1]);
+    const month = Number(ymd[2]);
+    const day = Number(ymd[3]);
+    const parsed = new Date(Date.UTC(year, month - 1, day, 12));
+    return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day
+      ? parsed
+      : null;
+  }
+
+  const dmy = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if (dmy) {
+    const day = Number(dmy[1]);
+    const month = Number(dmy[2]);
+    const year = Number(dmy[3]);
+    const parsed = new Date(Date.UTC(year, month - 1, day, 12));
+    return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day
+      ? parsed
+      : null;
+  }
+
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function formatDate(value, fallback = "Date unavailable") {
+  const parsed = parseTestDate(value);
+  return parsed ? TEST_DATE_FORMATTER.format(parsed) : fallback;
 }
 
 /* =========================================================
@@ -442,20 +486,14 @@ function buildScenarioData(scenario, recipient) {
     testLabel: "TEST EMAIL — NOT AN OFFICIAL ATTENDANCE NOTICE",
 
     /*
-     * Scenario-specific fields override common defaults.
+     * Calculated attendance/progress values are added first. Explicit
+     * scenario fields are applied last so the registration preview displays
+     * the exact synthetic group duration and attendance policy configured
+     * by its fixture instead of unrelated common test defaults.
      */
-
-    ...scenarioData,
-
-    /*
-     * Calculated attendance statistics go last.
-     *
-     * This prevents synthetic fixture fields from
-     * accidentally overriding the calculated values.
-     */
-
     ...testAttendanceSummary,
     ...testProgressSnapshot,
+    ...scenarioData,
   };
 }
 
@@ -683,7 +721,7 @@ export async function enqueueSessionMailTest(templateKey) {
 /* =========================================================
    ENQUEUE ALL TEST EMAILS
 
-   Sends all nine scenarios to the configured test inbox.
+   Sends all supported scenarios to the configured test inbox.
 ========================================================= */
 
 export async function enqueueAllSessionMailTests() {
