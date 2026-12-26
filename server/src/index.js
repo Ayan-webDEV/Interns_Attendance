@@ -8,7 +8,24 @@ import rateLimit from "express-rate-limit";
 
 import { connectDB } from "./config/db.js";
 
-import { connectSessionMailDB } from "./config/sessionMailDb.js";
+// import { connectSessionMailDB } from "./config/sessionMailDb.js";
+import {
+  connectSessionMailDB,
+  disconnectSessionMailDB,
+} from "./config/sessionMailDb.js";
+
+import {
+  offerLetterRouter,
+  connectOfferMongoDB,
+  closeOfferMongoDB,
+  setOfferSentHook,
+} from "./modules/offerLetter/index.js";
+
+// import { enqueueOfferOnboardingReminders } from "./services/offerLetterReminderQueue.js";
+import {
+  enqueueOfferOnboardingReminders,
+  reschedulePendingOfferOnboardingReminders,
+} from "./services/offerLetterReminderQueue.js";
 
 import authRoutes from "./routes/auth.routes.js";
 import groupRoutes from "./routes/group.routes.js";
@@ -31,7 +48,8 @@ import {
 } from "./services/attendanceMissedTracker.js";
 
 import AppSettings from "./models/AppSettings.js";
-import { requireAuth } from "./middleware/auth.js";
+// import { requireAuth } from "./middleware/auth.js";
+import { requireAuth, requireAdmin } from "./middleware/auth.js";
 
 /* -------------------------------------------------------------------------- */
 /* Express application                                                        */
@@ -192,6 +210,7 @@ const corsOptions = {
     "Authorization",
     "X-Requested-With",
     "Accept",
+    "X-Offer-Admin-Token",
   ],
 
   optionsSuccessStatus: 204,
@@ -208,7 +227,13 @@ app.use(cors(corsOptions));
 /* Request parsing and logging                                                */
 /* -------------------------------------------------------------------------- */
 
+// Offer Letter sends PDFs as Base64.
+// Use a larger request limit only for this API namespace.
+app.use("/api/offer-letter", express.json({ limit: "12mb" }));
+
 app.use(express.json({ limit: "100kb" }));
+
+app.use("/api/offer-letter", requireAuth, requireAdmin, offerLetterRouter);
 
 // Secure LOR download links carry a bearer token in the query string.
 // Never write query strings to access logs; doing so would leak live tokens.
@@ -419,61 +444,99 @@ let server;
 
 async function startServer() {
   try {
-    // MongoDB must be connected before the tracker starts.
+    // 1. Required Attendance database
     await connectDB();
 
     console.log("[AttendanceAPI] Database connection established.");
 
-    // <<<<<<< HEAD
-    // =======
-    // Dedicated session-mail database.
-    try {
-      await connectSessionMailDB();
-
-      console.log("[SessionMailDB] Initialization completed.");
-    } catch (error) {
-      console.error("[SessionMailDB] Feature unavailable:", error.message);
-
-      // Do not stop the existing attendance application.
-    }
-
-    // Initialize the separate Session Mail database.
-    // A session-mail database failure must not bring down attendance services.
+    // 2. Optional Session Mail database
     try {
       const sessionMailConnection = await connectSessionMailDB();
 
       if (sessionMailConnection) {
         console.log("[AttendanceAPI] Session Mail database initialized.");
-      } else {
-        console.warn(
-          "[AttendanceAPI] Session Mail features are currently disabled.",
-        );
-      }
-    } catch (sessionMailError) {
-      console.error(
-        "[AttendanceAPI] Session Mail database initialization failed:",
-        sessionMailError.message,
-      );
 
-      console.warn(
-        "[AttendanceAPI] Continuing without Session Mail functionality.",
+        setOfferSentHook(enqueueOfferOnboardingReminders);
+        try {
+          const scheduleUpgrade =
+            await reschedulePendingOfferOnboardingReminders();
+
+          console.log(
+            "[OfferLetterQueue] Reminder schedule upgrade completed:",
+            scheduleUpgrade,
+          );
+        } catch (error) {
+          console.error(
+            "[OfferLetterQueue] Could not upgrade pending reminders:",
+            error.message,
+          );
+        }
+      } else {
+        console.warn("[AttendanceAPI] Session Mail features are disabled.");
+      }
+    } catch (error) {
+      console.error("[SessionMailDB] Initialization failed:", error.message);
+    }
+
+    // 3. Optional separate Offer Letter database
+    try {
+      await connectOfferMongoDB();
+
+      console.log("[AttendanceAPI] Offer Letter database initialized.");
+    } catch (error) {
+      console.error("[OfferLetterDB] Initialization failed:", error.message);
+    }
+
+    // 4. Start existing background services
+    try {
+      startAssessmentEmailRotationScheduler();
+
+      console.log("[AttendanceAPI] Assessment email scheduler started.");
+    } catch (error) {
+      console.error(
+        "[AttendanceAPI] Assessment scheduler failed:",
+        error.message,
       );
     }
 
-    // >>>>>>> 7d874bf (Add session mail delivery worker endpoint)
-    // Keep assessment email counters aligned with the daily 05:31 IST reset.
-    startAssessmentEmailRotationScheduler();
+    try {
+      startMissedAttendanceTracker({
+        intervalMs: 60 * 1000,
+      });
 
-    // Start automatic missed-session tracking.
-    startMissedAttendanceTracker({
-      intervalMs: 60 * 1000,
+      console.log("[AttendanceAPI] Missed attendance tracker started.");
+    } catch (error) {
+      console.error(
+        "[AttendanceAPI] Attendance tracker failed:",
+        error.message,
+      );
+    }
+
+    // 5. IMPORTANT: Start the Express HTTP server
+    server = app.listen(port, () => {
+      console.log("------------------------------------------");
+      console.log("[AttendanceAPI] SERVER STARTED SUCCESSFULLY");
+      console.log(`[AttendanceAPI] PORT: ${port}`);
+      console.log(`[AttendanceAPI] URL: http://localhost:${port}`);
+      console.log(
+        `[AttendanceAPI] HEALTH: http://localhost:${port}/api/health`,
+      );
+      console.log("------------------------------------------");
     });
 
-    server = app.listen(port, () => {
-      console.log(`Attendance API listening on ${port}`);
+    server.on("error", (error) => {
+      console.error("[AttendanceAPI] HTTP server error:", error.message);
+
+      if (error.code === "EADDRINUSE") {
+        console.error(`[AttendanceAPI] Port ${port} is already occupied.`);
+      }
+
+      process.exit(1);
     });
   } catch (error) {
-    console.error("Startup failed:", error?.message || error);
+    console.error("[AttendanceAPI] STARTUP FAILED:", error.message);
+
+    console.error(error.stack);
 
     process.exit(1);
   }
@@ -488,6 +551,20 @@ async function shutdown(signal) {
 
   stopMissedAttendanceTracker();
   stopAssessmentEmailRotationScheduler();
+
+  await closeOfferMongoDB().catch((error) => {
+    console.error(
+      "[AttendanceAPI] Offer Letter MongoDB shutdown error:",
+      error.message,
+    );
+  });
+
+  await disconnectSessionMailDB().catch((error) => {
+    console.error(
+      "[AttendanceAPI] Session Mail MongoDB shutdown error:",
+      error.message,
+    );
+  });
 
   if (server) {
     server.close(() => {

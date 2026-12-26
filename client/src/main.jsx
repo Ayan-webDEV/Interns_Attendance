@@ -21,10 +21,8 @@ import PublicPolicies from "./pages/PublicPolicies";
 import LORDownloadPage from "./pages/LORDownload/LORDownloadPage.jsx";
 import LORVerifyPage from "./pages/LORVerify/LORVerifyPage.jsx";
 import AssessmentRequestPage from "./pages/AssessmentRequest/AssessmentRequestPage.jsx";
-// <<<<<<< Updated upstream
-// =======
 import SessionEmailsPage from "./pages/SessionEmails/SessionEmailsPage.jsx";
-// >>>>>>> Stashed changes
+import OfferLetterApp from "./pages/OfferLetter/OfferLetterApp.jsx";
 
 import "./styles/global.css";
 import CompatibilityErrorPage from "./compatibility/CompatibilityErrorPage";
@@ -338,6 +336,17 @@ function App() {
           element={
             user?.role === "admin" ? (
               <Manage user={user} />
+            ) : (
+              <Navigate to="/intern/dashboard" replace />
+            )
+          }
+        />
+
+        <Route
+          path="/admin/offer-letter/*"
+          element={
+            user?.role === "admin" ? (
+              <OfferLetterApp />
             ) : (
               <Navigate to="/intern/dashboard" replace />
             )

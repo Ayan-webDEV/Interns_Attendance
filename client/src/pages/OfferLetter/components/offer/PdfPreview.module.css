@@ -1,0 +1,10 @@
+.componentRoot { min-width: 0; }
+.componentRoot > :global(div) { gap: 16px; }
+.componentRoot :global(.bg-canvas) { border-color: #d6e3da; background: #edf3ee; }
+.componentRoot :global(.rounded-xl.border) { border-color: #d6e2d9; border-radius: 14px; }
+.componentRoot :global(.bg-white) { background: #fff; }
+.componentRoot :global(.shadow-sm) { box-shadow: 0 16px 36px rgba(8,41,27,.09); }
+.componentRoot :global(button) { min-height: 42px; border-radius: 11px; font-weight: 850; }
+.componentRoot :global(.text-slate-950), .componentRoot :global(.text-ink-950) { color: #0a2015; }
+.componentRoot :global(.text-slate-500), .componentRoot :global(.text-ink-500) { color: #52675a; }
+.componentRoot :global(.border-line) { border-color: #d5e1d8; }

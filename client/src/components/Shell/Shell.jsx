@@ -78,6 +78,12 @@ const pathLabels = {
   "/admin/promos": "Promo codes",
   "/admin/notifications": "Broadcasts",
   "/admin/settings": "Portal settings",
+  "/admin/offer-letter": "Offer Letter Overview",
+  "/admin/offer-letter/generator": "Offer Letter Generator",
+  "/admin/offer-letter/interns": "Offer Letter Interns",
+  "/admin/offer-letter/email-history": "Offer Letter Email History",
+  "/admin/offer-letter/analytics": "Offer Letter Analytics",
+  "/admin/offer-letter/settings": "Offer Letter Email & Settings",
   // "/admin/session-mails": "API & Mails",
   "/admin/session-mails/apis/add": "Add APIs",
   "/admin/session-mails/apis/edit": "Edit APIs",
@@ -114,6 +120,16 @@ export default function Shell({ user, onLogout }) {
   const [templatesExpanded, setTemplatesExpanded] = useState(() =>
     location.pathname.startsWith("/admin/session-mails/templates"),
   );
+
+  const [offerLetterExpanded, setOfferLetterExpanded] = useState(() =>
+    location.pathname.startsWith("/admin/offer-letter"),
+  );
+
+  useEffect(() => {
+    if (location.pathname.startsWith("/admin/offer-letter")) {
+      setOfferLetterExpanded(true);
+    }
+  }, [location.pathname]);
 
   const isAdmin = user?.role === "admin";
   const brand = import.meta.env.VITE_BRAND_NAME || "VELoop Rewards";
@@ -282,6 +298,94 @@ export default function Shell({ user, onLogout }) {
                 )}
               </NavLink>
             ))}
+
+          {/* OFFER LETTER — collapsible child navigation */}
+          {isAdmin && (
+            <section className={`${styles.sessionMailSection} flex flex-col`}>
+              <p className={styles.sessionMailMiniLabel}>OFFER LETTER</p>
+
+              <button
+                type="button"
+                className={`${styles.navItem} ${styles.sessionMailTreeToggle} ${
+                  location.pathname.startsWith("/admin/offer-letter")
+                    ? styles.sessionMailTreeActive
+                    : ""
+                }`}
+                onClick={() => setOfferLetterExpanded((previous) => !previous)}
+                aria-expanded={offerLetterExpanded}
+                aria-controls="offer-letter-navigation"
+              >
+                <span className={styles.navIcon}>
+                  <FileText size={18} strokeWidth={1.9} />
+                </span>
+
+                <span className={styles.navText}>Offer Letter</span>
+
+                <ChevronDown
+                  size={15}
+                  className={`${styles.sessionMailArrow} ${
+                    offerLetterExpanded ? styles.sessionMailArrowOpen : ""
+                  }`}
+                />
+              </button>
+
+              {offerLetterExpanded && (
+                <div
+                  id="offer-letter-navigation"
+                  className={`${styles.sessionMailChildren} flex flex-col`}
+                >
+                  {[
+                    {
+                      to: "/admin/offer-letter",
+                      label: "Overview",
+                      icon: LayoutDashboard,
+                      end: true,
+                    },
+                    {
+                      to: "/admin/offer-letter/generator",
+                      label: "Offer Letter Generator",
+                      icon: FileText,
+                    },
+                    {
+                      to: "/admin/offer-letter/interns",
+                      label: "Interns",
+                      icon: Users,
+                    },
+                    {
+                      to: "/admin/offer-letter/email-history",
+                      label: "Email History",
+                      icon: Mail,
+                    },
+                    {
+                      to: "/admin/offer-letter/analytics",
+                      label: "Analytics",
+                      icon: Activity,
+                    },
+                    {
+                      to: "/admin/offer-letter/settings",
+                      label: "Email & Settings",
+                      icon: Settings2,
+                    },
+                  ].map(({ to, label, icon: Icon, end }) => (
+                    <NavLink
+                      key={to}
+                      to={to}
+                      end={end}
+                      onClick={() => setMobileOpen(false)}
+                      className={({ isActive }) =>
+                        `${styles.sessionMailChildLink} ${
+                          isActive ? styles.sessionMailChildActive : ""
+                        }`
+                      }
+                    >
+                      <Icon size={16} />
+                      {label}
+                    </NavLink>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
           {isAdmin && <p className={styles.navLabel}>PEOPLE & REWARDS</p>}
           {links
             .slice(isAdmin ? 5 : 2)

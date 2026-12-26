@@ -1,0 +1,22 @@
+
+.componentRoot { min-width:0; color:var(--ol-ink,#091d13); }
+.componentRoot :global(.rounded-2xl), .componentRoot :global(.rounded-3xl) { border-radius:20px; }
+.componentRoot :global(.border-slate-200), .componentRoot :global(.border-line), .componentRoot :global(.border-brand-100) { border-color:#d6e2d9; }
+.componentRoot :global(.shadow-sm), .componentRoot :global(.shadow-card) { box-shadow:0 13px 32px rgba(8,41,27,.055); }
+.componentRoot :global(.text-slate-950), .componentRoot :global(.text-slate-900), .componentRoot :global(.text-ink-950), .componentRoot :global(.text-ink-900) { color:#091d13; }
+.componentRoot :global(.text-slate-600), .componentRoot :global(.text-slate-500), .componentRoot :global(.text-ink-500) { color:#52675a; }
+.componentRoot :global(.text-brand-700), .componentRoot :global(.text-brand-800) { color:#105b38; }
+.componentRoot :global(.bg-brand-50), .componentRoot :global(.bg-brand-100) { background:#eff7e9; }
+.componentRoot :global(.border-brand-200) { border-color:#cfe0d1; }
+.componentRoot :global(.bg-white) { background:#fff; }
+.componentRoot :global(button), .componentRoot :global(a) { transition:transform 150ms ease, background-color 150ms ease, box-shadow 150ms ease; }
+.componentRoot :global(button:focus-visible), .componentRoot :global(a:focus-visible), .componentRoot :global(input:focus-visible), .componentRoot :global(select:focus-visible) { outline:3px solid rgba(215,255,82,.52); outline-offset:2px; }
+
+.componentRoot :global(table) { border-collapse:separate; border-spacing:0; width:100%; }
+.componentRoot :global(thead) { background:#f0f5f0; }
+.componentRoot :global(th) { color:#4f6557; font-size:9px; font-weight:900; letter-spacing:.11em; }
+.componentRoot :global(td) { color:#30483a; border-color:#e2eae3; }
+.componentRoot :global(tr:hover td) { background:#f8fbf8; }
+.historyBackdrop { position:fixed; inset:0; z-index:100000; display:flex; align-items:center; justify-content:center; padding:22px; background:rgba(3,18,11,.72); backdrop-filter:blur(8px); }
+.historyDialog { width:min(100%,660px); max-height:88vh; overflow:auto; border:1px solid #d7e4da; border-radius:22px; background:#fff; box-shadow:0 32px 100px rgba(0,0,0,.32); }
+

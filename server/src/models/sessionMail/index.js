@@ -139,7 +139,8 @@ function buildModels(connection) {
 
       category: {
         type: String,
-        enum: ["missed", "positive", "milestone"],
+        // enum: ["missed", "positive", "milestone"],
+        enum: ["missed", "positive", "milestone", "onboarding"],
         required: true,
         index: true,
       },

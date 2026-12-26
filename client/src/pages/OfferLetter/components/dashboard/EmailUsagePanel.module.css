@@ -1,0 +1,18 @@
+
+.componentRoot { min-width:0; color:var(--ol-ink,#091d13); }
+.componentRoot :global(.rounded-2xl), .componentRoot :global(.rounded-3xl) { border-radius:20px; }
+.componentRoot :global(.border-slate-200), .componentRoot :global(.border-line), .componentRoot :global(.border-brand-100) { border-color:#d6e2d9; }
+.componentRoot :global(.shadow-sm), .componentRoot :global(.shadow-card) { box-shadow:0 13px 32px rgba(8,41,27,.055); }
+.componentRoot :global(.text-slate-950), .componentRoot :global(.text-slate-900), .componentRoot :global(.text-ink-950), .componentRoot :global(.text-ink-900) { color:#091d13; }
+.componentRoot :global(.text-slate-600), .componentRoot :global(.text-slate-500), .componentRoot :global(.text-ink-500) { color:#52675a; }
+.componentRoot :global(.text-brand-700), .componentRoot :global(.text-brand-800) { color:#105b38; }
+.componentRoot :global(.bg-brand-50), .componentRoot :global(.bg-brand-100) { background:#eff7e9; }
+.componentRoot :global(.border-brand-200) { border-color:#cfe0d1; }
+.componentRoot :global(.bg-white) { background:#fff; }
+.componentRoot :global(button), .componentRoot :global(a) { transition:transform 150ms ease, background-color 150ms ease, box-shadow 150ms ease; }
+.componentRoot :global(button:focus-visible), .componentRoot :global(a:focus-visible), .componentRoot :global(input:focus-visible), .componentRoot :global(select:focus-visible) { outline:3px solid rgba(215,255,82,.52); outline-offset:2px; }
+
+.componentRoot > :global(section) { border:1px solid #cbdccf; border-radius:19px; background:linear-gradient(130deg,#fff,#f0f7ee); box-shadow:0 12px 28px rgba(8,41,27,.07); }
+.componentRoot :global(.bg-slate-950) { background:#08291b; }
+.componentRoot :global(.bg-brand-500), .componentRoot :global(.bg-indigo-500) { background:#0e603d; }
+

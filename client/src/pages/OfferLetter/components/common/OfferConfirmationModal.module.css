@@ -1,0 +1,47 @@
+.backdrop {
+  position: fixed;
+  z-index: 100002;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(3, 18, 11, .72);
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+}
+.dialog {
+  position: relative;
+  width: min(100%, 475px);
+  padding: 30px;
+  border: 1px solid #d7e5da;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 34px 110px rgba(0,0,0,.34);
+  animation: dialogIn 180ms ease-out both;
+}
+.iconWrap {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 20px;
+  place-items: center;
+  border-radius: 16px;
+}
+.primaryIcon { color: #0c603b; background: #edf7e9; border: 1px solid #d3e6d5; }
+.dangerIcon { color: #a52d24; background: #fff1ef; border: 1px solid #f0cfca; }
+.dialog h2 { margin: 0 36px 9px 0; color: #091d13; font-size: 22px; font-weight: 950; letter-spacing: -.045em; }
+.dialog p { margin: 0; color: #53685b; font-size: 12px; line-height: 1.8; }
+.close { position: absolute; top: 18px; right: 18px; display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid #dce7df; border-radius: 10px; color: #50665a; background: #fff; cursor: pointer; }
+.close:hover { color: #0b2b1b; background: #f0f6f1; }
+.actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 9px; margin-top: 25px; }
+.cancel, .confirm { min-height: 43px; padding: 0 16px; border: 1px solid #d5e1d8; border-radius: 11px; font-size: 11px; font-weight: 900; cursor: pointer; }
+.cancel { color: #294433; background: #fff; }
+.cancel:hover { background: #f3f7f3; }
+.confirm { border-color: #c6ef49; color: #112414; background: #d7ff52; }
+.confirm:hover { background: #e4ff8c; }
+.dangerConfirm { border-color: #a72d25; color: #fff; background: #a72d25; }
+.dangerConfirm:hover { background: #84241e; }
+.cancel:disabled, .confirm:disabled, .close:disabled { opacity: .5; cursor: not-allowed; }
+@keyframes dialogIn { from { opacity: 0; transform: translateY(9px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media(max-width:520px) { .dialog { padding: 24px 21px; border-radius: 20px; } .actions { display: grid; grid-template-columns: 1fr 1fr; } }
+@media(prefers-reduced-motion:reduce) { .dialog { animation:none; } }

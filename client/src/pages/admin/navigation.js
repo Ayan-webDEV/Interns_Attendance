@@ -1,16 +1,4 @@
-import {
-  Activity,
-  Bell,
-  CalendarCheck,
-  CalendarClock,
-  ClipboardCheck,
-  ClipboardList,
-  Gift,
-  LayoutDashboard,
-  Wallet,
-  Users,
-} from "lucide-react";
-
+import { LayoutDashboard, Users, ClipboardList, ClipboardCheck, CalendarCheck, Wallet, Gift, Bell, CalendarClock } from "lucide-react";
 export const NAV_ITEMS = [
   { id: "overview", label: "Overview", Icon: LayoutDashboard },
   { id: "groups", label: "Groups & invites", Icon: Users },
@@ -22,7 +10,3 @@ export const NAV_ITEMS = [
   { id: "notifications", label: "Notifications", Icon: Bell },
   { id: "settings", label: "Attendance timings", Icon: CalendarClock },
 ];
-
-export const ADMIN_TAB_IDS = NAV_ITEMS.map((item) => item.id);
-
-export const DEFAULT_ADMIN_TAB = "overview";

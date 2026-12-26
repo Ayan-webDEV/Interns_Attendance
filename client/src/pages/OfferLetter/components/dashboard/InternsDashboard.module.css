@@ -1,0 +1,28 @@
+
+.componentRoot { min-width:0; color:var(--ol-ink,#091d13); }
+.componentRoot :global(.rounded-2xl), .componentRoot :global(.rounded-3xl) { border-radius:20px; }
+.componentRoot :global(.border-slate-200), .componentRoot :global(.border-line), .componentRoot :global(.border-brand-100) { border-color:#d6e2d9; }
+.componentRoot :global(.shadow-sm), .componentRoot :global(.shadow-card) { box-shadow:0 13px 32px rgba(8,41,27,.055); }
+.componentRoot :global(.text-slate-950), .componentRoot :global(.text-slate-900), .componentRoot :global(.text-ink-950), .componentRoot :global(.text-ink-900) { color:#091d13; }
+.componentRoot :global(.text-slate-600), .componentRoot :global(.text-slate-500), .componentRoot :global(.text-ink-500) { color:#52675a; }
+.componentRoot :global(.text-brand-700), .componentRoot :global(.text-brand-800) { color:#105b38; }
+.componentRoot :global(.bg-brand-50), .componentRoot :global(.bg-brand-100) { background:#eff7e9; }
+.componentRoot :global(.border-brand-200) { border-color:#cfe0d1; }
+.componentRoot :global(.bg-white) { background:#fff; }
+.componentRoot :global(button), .componentRoot :global(a) { transition:transform 150ms ease, background-color 150ms ease, box-shadow 150ms ease; }
+.componentRoot :global(button:focus-visible), .componentRoot :global(a:focus-visible), .componentRoot :global(input:focus-visible), .componentRoot :global(select:focus-visible) { outline:3px solid rgba(215,255,82,.52); outline-offset:2px; }
+
+.componentRoot :global(h1) { color:#091d13; font-size:clamp(30px,3vw,43px); font-weight:950; letter-spacing:-.06em; }
+.componentRoot :global(table) { width:100%; border-collapse:separate; border-spacing:0; }
+.componentRoot :global(thead) { background:#eef5ef; }
+.componentRoot :global(th) { color:#4f6657; font-size:9px; font-weight:950; letter-spacing:.12em; }
+.componentRoot :global(td) { color:#294333; border-color:#e3ebe4; }
+.componentRoot :global(tbody tr:hover td) { background:#f8fbf8; }
+.componentRoot :global(input), .componentRoot :global(select) { border-color:#cbdacf; border-radius:11px; }
+.processingBackdrop { position:fixed; inset:0; z-index:100001; display:grid; place-items:center; padding:20px; background:rgba(3,18,11,.72); backdrop-filter:blur(9px); }
+.processingDialog { width:min(100%,430px); padding:30px; border:1px solid #d7e4da; border-radius:23px; text-align:center; background:#fff; box-shadow:0 32px 100px rgba(0,0,0,.3); }
+.processingDialog h3 { margin:12px 0 7px; color:#091d13; font-size:21px; font-weight:950; }
+.processingDialog p { color:#53685b; font-size:12px; line-height:1.7; }
+.processingSpinner { width:32px; height:32px; margin:0 auto; border:3px solid #d7e8d8; border-top-color:#0c603b; border-radius:50%; animation:internSpin .7s linear infinite; }
+@keyframes internSpin { to { transform:rotate(360deg); } }
+

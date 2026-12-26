@@ -1,5 +1,63 @@
 export const DEFAULT_SESSION_MAIL_TEMPLATES = [
   {
+    templateKey: "offer_whatsapp_join_now",
+    category: "onboarding",
+    displayName: "Offer Sent — Join WhatsApp Group",
+    subject: "One quick next step: join your VELoop WhatsApp group",
+    fields: {
+      eyebrow: "WELCOME TO THE VELOOP COMMUNITY",
+      heading: "Your next step is just one tap away.",
+      subheading:
+        "Join the official WhatsApp group assigned to your internship.",
+      paragraph:
+        "Hello {{internName}}, your internship offer has been sent successfully. Please join your assigned WhatsApp group so you can receive onboarding information, important announcements and team updates in one place.",
+      secondaryParagraph:
+        "Use the official invitation button below. Keep your offer letter for your records and check your intern dashboard for further instructions.",
+      ctaLabel: "Join the official WhatsApp group",
+      ctaUrl: "{{whatsappLink}}",
+      footer: "VELoop Rewards · Official internship communication",
+    },
+    design: {
+      layout: "onboarding",
+      accentColor: "#286747",
+      backgroundColor: "#f3f7f4",
+      surfaceColor: "#ffffff",
+      buttonColor: "#176847",
+      buttonTextColor: "#ffffff",
+      fontFamily: "Arial",
+    },
+    isActive: true,
+  },
+  {
+    templateKey: "offer_whatsapp_last_call",
+    category: "onboarding",
+    displayName: "Offer Sent — Four-hour WhatsApp Last Call",
+    subject:
+      "Last call: join the official VELoop WhatsApp communication channel",
+    fields: {
+      eyebrow: "ONBOARDING FOLLOW-UP",
+      heading: "Please complete this final onboarding step.",
+      subheading: "Your official internship communication channel is ready.",
+      paragraph:
+        "Hello {{internName}}, this is a final reminder to join the official WhatsApp communication channel assigned to your internship. The channel is where important onboarding instructions and team announcements are shared.",
+      secondaryParagraph:
+        "If you have already joined, no further action is needed. Otherwise, please use the button below to join now. If the invitation link has expired, contact the VELoop Rewards support team for assistance.",
+      ctaLabel: "Join the official WhatsApp channel",
+      ctaUrl: "{{whatsappLink}}",
+      footer: "VELoop Rewards · Official internship communication",
+    },
+    design: {
+      layout: "onboarding",
+      accentColor: "#95652e",
+      backgroundColor: "#fbf6ed",
+      surfaceColor: "#ffffff",
+      buttonColor: "#8a5b25",
+      buttonTextColor: "#ffffff",
+      fontFamily: "Arial",
+    },
+    isActive: true,
+  },
+  {
     templateKey: "missed_session_1",
     category: "missed",
     displayName: "First Missed Session",

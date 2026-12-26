@@ -129,7 +129,7 @@ export default function SessionMailTestCenter() {
 
         setIsCEO(true);
 
-        // Then retrieve the test inbox and eight template scenarios.
+        // Then retrieve the test inbox and all ten template scenarios.
         const response = await fetchSessionMailTestScenarios();
 
         setScenarios(response.scenarios || []);
@@ -204,9 +204,9 @@ export default function SessionMailTestCenter() {
   };
 
   const handleSendAll = async () => {
-    if (scenarios.length !== 8) {
+    if (scenarios.length !== 10) {
       toast(
-        "All nine scenarios must be available before sending the full test set.",
+        "All ten scenarios must be available before sending the full test set.",
         "error",
       );
       return;
@@ -218,14 +218,14 @@ export default function SessionMailTestCenter() {
 
     if (unavailable.length) {
       toast(
-        "Activate or restore all eight templates before sending the full test set.",
+        "Activate or restore all ten templates before sending the full test set.",
         "error",
       );
       return;
     }
 
     const confirmed = window.confirm(
-      `Queue all eight template tests to ${recipient}?\n\nThis creates eight test messages. No real intern will receive them.`,
+      `Queue all ten template tests to ${recipient}?\n\nThis creates ten test messages. No real intern will receive them.`,
     );
 
     if (!confirmed) return;
@@ -334,7 +334,7 @@ export default function SessionMailTestCenter() {
           <div>
             <h2>Email Test Center</h2>
             <p>
-              Preview and test all eight automated internship email templates
+              Preview and test all ten automated internship email templates
               without changing real attendance records.
             </p>
           </div>
@@ -406,7 +406,7 @@ export default function SessionMailTestCenter() {
             loading ||
             sendingAll ||
             !isReadyToSend ||
-            scenarios.length !== 9 ||
+            scenarios.length !== 10 ||
             scenarios.some((item) => !item.templateExists || !item.isActive)
           }
           onClick={handleSendAll}
@@ -416,7 +416,7 @@ export default function SessionMailTestCenter() {
           ) : (
             <Send size={16} />
           )}
-          {sendingAll ? "Queueing tests..." : "Send all 9 tests"}
+          {sendingAll ? "Queueing tests..." : "Send all 10 tests"}
         </button>
       </div>
 

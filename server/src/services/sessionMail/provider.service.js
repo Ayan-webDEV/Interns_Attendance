@@ -1156,8 +1156,12 @@ export function renderSessionMail(template, templateData = {}) {
 
   // Registration confirmation has its own programme/profile card layout.
   // All other non-completion session mails receive the shared progress block.
+  // const progressDetailsHtml =
+  //   isCompletionEmail || isRegistrationEmail
+  //     ? ""
+  //     : renderInternshipProgressDetails(templateData);
   const progressDetailsHtml =
-    isCompletionEmail || isRegistrationEmail
+    isCompletionEmail || isRegistrationEmail || isOfferOnboardingEmail
       ? ""
       : renderInternshipProgressDetails(templateData);
 
@@ -1537,6 +1541,12 @@ export async function sendBrevoEmail({ api, queueItem, template }) {
 
   const isRegistrationEmail =
     queuedTemplateKey === "internship_registration_completed";
+
+  const isOfferOnboardingEmail =
+    template?.category === "onboarding" ||
+    queuedTemplateKey.startsWith("offer_whatsapp_");
+
+  // const isOfferOnboardingEmail = template.category === "onboarding";
 
   if (
     queuedTemplateKey &&
