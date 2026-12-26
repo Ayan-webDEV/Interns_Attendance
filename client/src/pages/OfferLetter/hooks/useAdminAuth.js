@@ -10,7 +10,14 @@ function normalizeApiBaseUrl(value) {
     .replace(/\/api$/i, "");
 }
 
-const API_BASE_URL = normalizeApiBaseUrl(import.meta.env.VITE_API_URL);
+// const API_BASE_URL = normalizeApiBaseUrl(import.meta.env.VITE_API_URL);
+const API_BASE_URL = normalizeApiBaseUrl(
+  import.meta.env.API_URL ||
+    import.meta.env.VITE_API_URL ||
+    (import.meta.env.DEV
+      ? "http://localhost:5000/api"
+      : "https://interns-attendance-mig.onrender.com/api"),
+);
 
 function getStoredToken() {
   try {
@@ -56,9 +63,7 @@ export function getAdminHeaders(extraHeaders = {}) {
     ...(attendanceAdminToken
       ? { Authorization: `Bearer ${attendanceAdminToken}` }
       : {}),
-    ...(offerAdminToken
-      ? { "X-Offer-Admin-Token": offerAdminToken }
-      : {}),
+    ...(offerAdminToken ? { "X-Offer-Admin-Token": offerAdminToken } : {}),
     ...extraHeaders,
   };
 }
@@ -91,18 +96,21 @@ export function useAdminAuth() {
     }
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/offer-letter/admin/login`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(tokenStore.get()
-            ? { Authorization: `Bearer ${tokenStore.get()}` }
-            : {}),
+      const response = await fetch(
+        `${API_BASE_URL}/api/offer-letter/admin/login`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(tokenStore.get()
+              ? { Authorization: `Bearer ${tokenStore.get()}` }
+              : {}),
+          },
+          body: JSON.stringify({
+            password: cleanPassword,
+          }),
         },
-        body: JSON.stringify({
-          password: cleanPassword,
-        }),
-      });
+      );
 
       const result = await readResponse(response);
       const newToken = result?.token;
