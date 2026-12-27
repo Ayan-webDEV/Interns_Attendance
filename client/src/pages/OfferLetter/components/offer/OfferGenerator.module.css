@@ -7,11 +7,10 @@
   --gen-lime: #d7ff52;
   position: relative;
   min-width: 0;
-  padding-bottom: 112px;
+  padding-bottom: 118px;
   color: var(--gen-ink);
 }
 
-.componentRoot.dockReleasedRoot { padding-bottom: 0; }
 .componentRoot :global(.max-w-\[1600px\]) { max-width: 1680px; }
 .componentRoot :global(h1) { color: #091d13; font-size: clamp(31px, 3.1vw, 47px); font-weight: 950; letter-spacing: -.065em; line-height: 1.05; }
 .componentRoot :global(h2) { color: #0d2619; font-weight: 900; letter-spacing: -.04em; }
@@ -28,13 +27,14 @@
 .componentRoot :global(.border-emerald-200) { border-color: #b8d9bf; }
 .componentRoot :global(.text-emerald-700), .componentRoot :global(.text-emerald-800) { color: #17613a; }
 
-.dockEndMarker { height: 1px; margin-top: 24px; }
 .actionDock {
   position: fixed;
-  z-index: 70;
+  z-index: 60;
   right: 0;
   bottom: 0;
   left: 258px;
+  width: auto;
+  box-sizing: border-box;
   padding: 13px clamp(14px, 2vw, 28px) calc(13px + env(safe-area-inset-bottom));
   border-top: 1px solid rgba(214,226,217,.88);
   background: rgba(250, 253, 249, .94);
@@ -42,20 +42,6 @@
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   animation: dockEnter 220ms ease-out both;
-}
-.actionDockReleased {
-  position: relative;
-  inset: auto;
-  z-index: 1;
-  width: 100%;
-  margin: 10px 0 0;
-  padding: 13px 0 0;
-  border-top: 0;
-  background: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  animation: none;
 }
 .actionDockInner {
   display: flex;
@@ -71,7 +57,6 @@
   background: linear-gradient(112deg, #071f15, #0d3925 62%, #135238);
   box-shadow: 0 12px 28px rgba(8, 41, 27, .19);
 }
-.actionDockReleased .actionDockInner { width: 100%; box-shadow: 0 12px 28px rgba(8,41,27,.12); }
 .actionDockStatus { display: grid; min-width: 0; gap: 3px; }
 .actionDockKicker { color: #d7ff52; font-size: 8px; font-weight: 950; letter-spacing: .18em; }
 .actionDockStatus strong { overflow: hidden; color: #fff; font-size: 12px; font-weight: 850; text-overflow: ellipsis; white-space: nowrap; }
@@ -134,7 +119,6 @@
 @media (max-width: 1250px) { .actionDock { left: 0; } }
 @media (max-width: 700px) {
   .componentRoot { padding-bottom: 150px; }
-  .componentRoot.dockReleasedRoot { padding-bottom: 0; }
   .actionDock { padding: 9px 9px calc(9px + env(safe-area-inset-bottom)); }
   .actionDockInner { align-items: stretch; flex-direction: column; gap: 10px; padding: 12px; border-radius: 15px; }
   .actionDockStatus { display: none; }

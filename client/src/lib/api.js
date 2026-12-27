@@ -24,12 +24,30 @@
 //   "https://interns-attendance-mig.onrender.com/api"
 // ).replace(/\/$/, "");
 
-const API_URL = (
+// const API_URL = (
+//   import.meta.env.API_URL ||
+//   import.meta.env.VITE_API_URL ||
+//   import.meta.env.API_URL ||
+//   "https://interns-attendance-mig.onrender.com/api"
+// ).replace(/\/$/, "");
+
+function normalizeApiBaseUrl(value) {
+  const baseUrl = String(value || "")
+    .trim()
+    .replace(/\/+$/, "");
+
+  if (!baseUrl) return "";
+
+  return /\/api$/i.test(baseUrl) ? baseUrl : `${baseUrl}/api`;
+}
+
+const API_URL = normalizeApiBaseUrl(
   import.meta.env.API_URL ||
-  import.meta.env.VITE_API_URL ||
-  import.meta.env.API_URL ||
-  "https://interns-attendance-mig.onrender.com/api"
-).replace(/\/$/, "");
+    import.meta.env.VITE_API_URL ||
+    (import.meta.env.DEV
+      ? "http://localhost:5000"
+      : "https://interns-attendance-mig.onrender.com"),
+);
 
 export async function api(path, { token, ...options } = {}) {
   const res = await fetch(`${API_URL}${path}`, {

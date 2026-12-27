@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import OfferConfirmationModal from "../common/OfferConfirmationModal.jsx";
 import GeneratorSkeleton from "../../skeletons/GeneratorSkeleton.jsx";
@@ -192,15 +192,6 @@ export default function OfferGenerator() {
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
-  const dockEndMarkerRef = useRef(null);
-  const [dockReleased, setDockReleased] = useState(false);
-
-  // Tracks the temporary server reservation independently of React state so
-  // it can be released reliably during route changes, tab close and refresh.
-  const reservationRef = useRef(null);
-  const sendingRef = useRef(false);
-  const mountedRef = useRef(true);
-  const exitCleanupTimerRef = useRef(null);
 
   const refreshEmailUsage = useCallback(async () => {
     try {
@@ -213,70 +204,9 @@ export default function OfferGenerator() {
     }
   }, []);
 
-  const releaseReservationOnExit = useCallback(() => {
-    const reservation = reservationRef.current;
-    if (!reservation?.internId || !reservation?.draftToken || sendingRef.current) {
-      return;
-    }
-
-    // Clear first so pagehide + unmount cleanup cannot submit twice.
-    reservationRef.current = null;
-
-    void apiPost(
-      "/api/offer-letter/drafts/discard",
-      {
-        internId: reservation.internId,
-        draftToken: reservation.draftToken,
-      },
-      { keepalive: true },
-    ).catch((error) => {
-      // If the browser is already closing/offline, the server's two-hour
-      // reservation expiry remains the final fallback.
-      console.warn("Could not release the offer draft during exit:", error?.message || error);
-    });
-  }, []);
-
-  useEffect(() => {
-    mountedRef.current = true;
-
-    // React StrictMode runs an effect cleanup/re-setup pair in development.
-    // Cancel the zero-delay cleanup during that simulated remount.
-    if (exitCleanupTimerRef.current !== null) {
-      window.clearTimeout(exitCleanupTimerRef.current);
-      exitCleanupTimerRef.current = null;
-    }
-
-    const handlePageHide = () => releaseReservationOnExit();
-    window.addEventListener("pagehide", handlePageHide);
-
-    return () => {
-      window.removeEventListener("pagehide", handlePageHide);
-      mountedRef.current = false;
-      exitCleanupTimerRef.current = window.setTimeout(() => {
-        exitCleanupTimerRef.current = null;
-        releaseReservationOnExit();
-      }, 0);
-    };
-  }, [releaseReservationOnExit]);
-
   useEffect(() => {
     refreshEmailUsage();
   }, [refreshEmailUsage]);
-
-  // Keep the primary actions available while the generator content is in view.
-  // Once the page footer approaches, release the dock into normal document flow.
-  useEffect(() => {
-    const marker = dockEndMarkerRef.current;
-    if (!marker || typeof IntersectionObserver === "undefined") return undefined;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => setDockReleased(Boolean(entry?.isIntersecting)),
-      { root: null, rootMargin: "0px 0px -150px 0px", threshold: 0 },
-    );
-
-    observer.observe(marker);
-    return () => observer.disconnect();
-  }, []);
 
   // Prevent the page behind the processing dialog from scrolling.
   useEffect(() => {
@@ -347,24 +277,8 @@ export default function OfferGenerator() {
       throw new Error("The server did not return a valid Intern ID reservation.");
     }
 
-    const reservation = { internId, draftToken: token };
-
-    if (!mountedRef.current) {
-      // The reservation request completed after the user left this page.
-      // Release it immediately instead of leaving an orphan reservation.
-      void apiPost(
-        "/api/offer-letter/drafts/discard",
-        reservation,
-        { keepalive: true },
-      ).catch((error) => {
-        console.warn("Could not release a late offer reservation:", error?.message || error);
-      });
-      return { ...reservation, discarded: true };
-    }
-
-    reservationRef.current = reservation;
     setDraftToken(token);
-    return reservation;
+    return { internId, draftToken: token };
   };
 
   const generateOffer = async () => {
@@ -406,7 +320,6 @@ export default function OfferGenerator() {
 
       if (!current.internId) {
         const reservation = await createInternRecord();
-        if (reservation.discarded || !mountedRef.current) return;
 
         current = {
           ...current,
@@ -460,7 +373,6 @@ export default function OfferGenerator() {
       return;
     }
 
-    sendingRef.current = true;
     setBusy(true);
     setError("");
     setSuccess("");
@@ -497,7 +409,6 @@ export default function OfferGenerator() {
         issueDate: data.issueDate,
       });
 
-      reservationRef.current = null;
       setData((previous) => ({
         ...previous,
         name: "",
@@ -521,7 +432,6 @@ export default function OfferGenerator() {
       console.error("Offer email submission failed:", cause);
       setError(cause?.message || "Could not send the offer letter.");
     } finally {
-      sendingRef.current = false;
       setChannelSwitching(false);
       setBusy(false);
       refreshEmailUsage();
@@ -556,7 +466,6 @@ export default function OfferGenerator() {
           draftToken,
         });
       }
-      reservationRef.current = null;
       setPdfUrl("");
       setGeneratedPdfBase64("");
       setGeneratedFileName("");
@@ -581,7 +490,6 @@ export default function OfferGenerator() {
 
     try {
       const reservation = await createInternRecord();
-      if (reservation.discarded || !mountedRef.current) return;
 
       setData((previous) => ({
         ...previous,
@@ -610,7 +518,7 @@ export default function OfferGenerator() {
   if (initialLoading) return <GeneratorSkeleton />;
 
   return (
-    <div className={`${styles.componentRoot} ${dockReleased ? styles.dockReleasedRoot : ""}`}>
+    <div className={styles.componentRoot}>
       <div className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
       <div className="mb-6">
         <EmailUsagePanel compact />
@@ -796,40 +704,41 @@ export default function OfferGenerator() {
         </div>
       </section>
 
-      <div ref={dockEndMarkerRef} className={styles.dockEndMarker} aria-hidden="true" />
-
-      <div className={`${styles.actionDock} ${dockReleased ? styles.actionDockReleased : ""}`}>
-        <div className={styles.actionDockInner}>
-          <div className={styles.actionDockStatus}>
-            <span className={styles.actionDockKicker}>OFFER WORKFLOW</span>
-            <strong>{isOfferGenerated ? "Your offer is ready to send" : data.internId ? "Details saved in this browser · PDF not issued yet" : "Complete the details to prepare an offer"}</strong>
-            <span>{isOfferGenerated ? `PDF prepared · ${data.internId}` : "Applicant details are stored only after the email provider accepts the send."}</span>
+      {typeof document !== "undefined" && createPortal(
+        <div className={styles.actionDock}>
+          <div className={styles.actionDockInner}>
+            <div className={styles.actionDockStatus}>
+              <span className={styles.actionDockKicker}>OFFER WORKFLOW</span>
+              <strong>{isOfferGenerated ? "Your offer is ready to send" : data.internId ? "Details saved in this browser · PDF not issued yet" : "Complete the details to prepare an offer"}</strong>
+              <span>{isOfferGenerated ? `PDF prepared · ${data.internId}` : "Applicant details are stored only after the email provider accepts the send."}</span>
+            </div>
+            <div className={styles.actionDockButtons}>
+              <button
+                type="button"
+                className={styles.generateButton}
+                onClick={generateOffer}
+                disabled={busy || quotaExhausted || !requiredFieldsFilled || isOfferGenerated}
+              >
+                {busy && !isOfferGenerated ? (
+                  <><span className={styles.buttonSpinner} />Generating…</>
+                ) : (
+                  <><span aria-hidden="true">✦</span>{quotaExhausted ? "Daily limit reached" : isOfferGenerated ? "PDF generated" : "Generate offer letter"}</>
+                )}
+              </button>
+              <button
+                type="button"
+                className={styles.sendButton}
+                onClick={sendOfferLetter}
+                disabled={busy || quotaExhausted || !isOfferGenerated || !requiredFieldsFilled}
+              >
+                {busy && isOfferGenerated ? "Sending offer…" : "Send offer letter"}
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
           </div>
-          <div className={styles.actionDockButtons}>
-            <button
-              type="button"
-              className={styles.generateButton}
-              onClick={generateOffer}
-              disabled={busy || quotaExhausted || !requiredFieldsFilled || isOfferGenerated}
-            >
-              {busy && !isOfferGenerated ? (
-                <><span className={styles.buttonSpinner} />Generating…</>
-              ) : (
-                <><span aria-hidden="true">✦</span>{quotaExhausted ? "Daily limit reached" : isOfferGenerated ? "PDF generated" : "Generate offer letter"}</>
-              )}
-            </button>
-            <button
-              type="button"
-              className={styles.sendButton}
-              onClick={sendOfferLetter}
-              disabled={busy || quotaExhausted || !isOfferGenerated || !requiredFieldsFilled}
-            >
-              {busy && isOfferGenerated ? "Sending offer…" : "Send offer letter"}
-              <span aria-hidden="true">→</span>
-            </button>
-          </div>
-        </div>
-      </div>
+        </div>,
+        document.body,
+      )}
 
       {busy && typeof document !== "undefined" && createPortal(
         <div className={styles.processingBackdrop} role="dialog" aria-modal="true" aria-label="Processing offer letter" aria-live="polite">
