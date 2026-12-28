@@ -26,6 +26,7 @@ import { api } from "../../api/client";
 import { useToast } from "../../components/Toast/Toast";
 import Loader from "../../components/Loader/Loader";
 import styles from "./Account.module.css";
+import InternName from "../../components/ui/InternName.jsx";
 
 const GENDERS = ["Female", "Male", "Non-binary", "Prefer not to say"];
 
@@ -519,7 +520,7 @@ export default function Account({ user }) {
           <div className={styles.identityDetails}>
             <p className={styles.welcome}>WELCOME TO YOUR WORKSPACE</p>
 
-            <h2>{me?.name || "Intern"}</h2>
+            <h2><InternName name={me?.name} badge={me?.badge} fallback="Intern" /></h2>
 
             <div className={styles.emailLine}>
               <Mail size={14} />
@@ -626,7 +627,7 @@ export default function Account({ user }) {
             </div>
 
             <div className={styles.infoRows}>
-              <InfoRow label="Full name" value={me?.name} icon={UserRound} />
+              <InfoRow label="Full name" value={<InternName name={me?.name} badge={me?.badge} fallback="Intern" />} icon={UserRound} />
 
               <InfoRow label="Verified email" value={me?.email} icon={Mail} />
 

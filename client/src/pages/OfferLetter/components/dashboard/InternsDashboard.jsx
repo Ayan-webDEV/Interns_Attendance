@@ -10,6 +10,7 @@ import { arrayBufferToBase64, buildPdf, downloadPdf } from "../../utils/pdf.js";
 import OfferConfirmationModal from "../common/OfferConfirmationModal.jsx";
 import InternsSkeleton from "../../skeletons/InternsSkeleton.jsx";
 import styles from "./InternsDashboard.module.css";
+import InternName from "../../../../components/ui/InternName.jsx";
 
 const PAGE_SIZE = 10;
 
@@ -33,7 +34,7 @@ const DOMAIN_OPTIONS = [
   "Data Analysis Intern",
 ];
 
-const DURATION_OPTIONS = ["1 Month", "3 Months", "6 Months"];
+const DURATION_OPTIONS = ["1 Month", "2 Months", "3 Months", "6 Months"];
 const MODE_OPTIONS = ["Remote", "Hybrid", "On-site"];
 const STATUS_OPTIONS = ["sent", "pending", "failed"];
 
@@ -374,7 +375,7 @@ function InternDetailsModal({ internId, onClose, onDeleted }) {
 
                   <div className="min-w-0 flex-1">
                     <h3 className="break-words text-lg font-semibold text-slate-900">
-                      {name}
+                      <InternName name={name} badge={intern?.badge} />
                     </h3>
                     <p className="mt-1 break-all text-sm text-slate-500">
                       {email}
@@ -547,7 +548,7 @@ function InternDetailsModal({ internId, onClose, onDeleted }) {
     <OfferConfirmationModal
       open={deleteConfirmOpen}
       title="Delete this sent offer record?"
-      description={`This permanently removes the saved Offer Letter record for ${intern?.name || internId}. This action cannot be undone.`}
+      description={<>This permanently removes the saved Offer Letter record for <InternName name={intern?.name || internId} badge={intern?.badge} />. This action cannot be undone.</>}
       confirmLabel={saving ? "Deleting…" : "Delete record"}
       tone="danger"
       loading={saving}
@@ -1113,7 +1114,7 @@ function InternsDashboard() {
                           </div>
                           <div className="min-w-0">
                             <p className="max-w-56 truncate text-sm font-semibold text-slate-900">
-                              {name}
+                              <InternName name={name} badge={intern?.badge} />
                             </p>
                             <p className="mt-1 max-w-56 truncate text-xs text-slate-500">
                               {getInternEmail(intern)}

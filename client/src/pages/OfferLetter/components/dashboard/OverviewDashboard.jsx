@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import StatsCards from "./StatsCards";
 import MonthlyEmailChart from "./MonthlyEmailChart";
 import styles from "./OverviewDashboard.module.css";
+import InternName from "../../../../components/ui/InternName.jsx";
 
 function formatDateTime(value) {
   if (!value) return "—";
@@ -290,7 +291,7 @@ function OverviewDashboard({
 
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-slate-900">
-                        {name}
+                        <InternName name={name} badge={activity.badge} />
                       </p>
                       <p className="mt-1 break-all text-xs text-slate-500">
                         {activity.recipientEmail ||

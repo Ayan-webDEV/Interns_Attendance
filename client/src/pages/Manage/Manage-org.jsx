@@ -145,6 +145,10 @@ export default function Manage({ user }) {
       secondStart: "",
       secondEnd: "",
       minimumSeconds: 50,
+      autoAttendanceStartDelayMinutes: 30,
+      autoAttendanceBatchSize: 30,
+      autoAttendanceBatchIntervalMinutes: 5,
+      autoAttendanceFinalSweepMinutes: 15,
       onlyDesktopAccess: true,
     }),
     [message, setMessage] = useState({
@@ -889,27 +893,66 @@ export default function Manage({ user }) {
   //   );
   // };
   const approve = async (all = false) => {
-    return run(
-      async () => {
-        await api("/attendance/admin/approvals/approve", {
-          method: "POST",
-          body: all
-            ? {
-                groupId: groupFilter,
-                sessionNumber: sessionFilter || undefined,
-                approveAll: true,
-              }
-            : {
-                attendanceIds: selected,
-              },
-        });
+    if (!all && !selected.length) {
+      toast("Select at least one attendance request.", "error");
+      return;
+    }
 
-        setSelected([]);
-      },
-      all
-        ? "Regular attendance requests approved."
-        : "Selected attendance requests approved.",
-    );
+    if (!all && selected.length > 3000) {
+      toast(
+        "You can approve up to 3000 attendance requests in one selection.",
+        "error",
+      );
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      const result = await api("/attendance/admin/approvals/approve", {
+        method: "POST",
+        body: all
+          ? {
+              groupId: groupFilter,
+              sessionNumber: sessionFilter || undefined,
+              approveAll: true,
+            }
+          : {
+              attendanceIds: selected,
+            },
+      });
+
+      // Keep only failed records selected so the admin can retry those
+      // specific rows without selecting the full list again.
+      setSelected(
+        result?.complete === false && Array.isArray(result?.failedIds)
+          ? result.failedIds
+          : [],
+      );
+      await load();
+
+      if (result?.complete === false) {
+        toast(
+          result.message ||
+            `${result.approvedCount || 0} approved. ${result.remainingCount || 0} remain pending.`,
+          "error",
+        );
+      } else {
+        toast(
+          result?.message ||
+            (all
+              ? "Regular attendance requests approved."
+              : "Selected attendance requests approved."),
+        );
+      }
+    } catch (error) {
+      toast(error.message || "Unable to approve attendance requests.", "error");
+      // A prior transaction batch may already have committed. Refresh the
+      // queue so the admin sees exactly which records remain pending.
+      await load().catch(() => {});
+    } finally {
+      setBusy(false);
+    }
   };
 
   const rejectSelected = async () => {
@@ -4030,6 +4073,18 @@ export default function Manage({ user }) {
                   secondStart: settings.secondStart,
                   secondEnd: settings.secondEnd,
                   minimumSeconds: Number(settings.minimumSeconds),
+                  autoAttendanceStartDelayMinutes: Number(
+                    settings.autoAttendanceStartDelayMinutes,
+                  ),
+                  autoAttendanceBatchSize: Number(
+                    settings.autoAttendanceBatchSize,
+                  ),
+                  autoAttendanceBatchIntervalMinutes: Number(
+                    settings.autoAttendanceBatchIntervalMinutes,
+                  ),
+                  autoAttendanceFinalSweepMinutes: Number(
+                    settings.autoAttendanceFinalSweepMinutes,
+                  ),
                 },
               });
               await api("/admin/settings/portal-access", {
@@ -4098,6 +4153,85 @@ export default function Manage({ user }) {
                   value={settings.minimumSeconds}
                   onChange={(e) =>
                     setSettings({ ...settings, minimumSeconds: e.target.value })
+                  }
+                />
+              </label>
+            </div>
+          </section>
+          <section>
+            <div className={styles.settingsIcon}>
+              <Users size={19} />
+            </div>
+            <h2>Automatic attendance for manually added interns</h2>
+            <p>
+              These settings apply only to active interns tagged as
+              <strong> manual_admin_addition</strong>. The tracker creates
+              pending review entries; it never approves them automatically. The
+              final sweep catches every remaining eligible intern before the
+              configured session ends.
+            </p>
+            <div className={styles.formGrid}>
+              <label>
+                Start queue after session starts (minutes)
+                <input
+                  type="number"
+                  min="0"
+                  max="180"
+                  step="1"
+                  value={settings.autoAttendanceStartDelayMinutes}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      autoAttendanceStartDelayMinutes: e.target.value,
+                    })
+                  }
+                />
+              </label>
+              <label>
+                Interns per automatic batch
+                <input
+                  type="number"
+                  min="1"
+                  max="1000"
+                  step="1"
+                  value={settings.autoAttendanceBatchSize}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      autoAttendanceBatchSize: e.target.value,
+                    })
+                  }
+                />
+              </label>
+              <label>
+                Minutes between automatic batches
+                <input
+                  type="number"
+                  min="1"
+                  max="60"
+                  step="1"
+                  value={settings.autoAttendanceBatchIntervalMinutes}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      autoAttendanceBatchIntervalMinutes: e.target.value,
+                    })
+                  }
+                />
+              </label>
+              <label>
+                Final sweep before session ends (minutes)
+                <input
+                  type="number"
+                  min="1"
+                  max="180"
+                  step="1"
+                  value={settings.autoAttendanceFinalSweepMinutes}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      autoAttendanceFinalSweepMinutes: e.target.value,
+                    })
                   }
                 />
               </label>

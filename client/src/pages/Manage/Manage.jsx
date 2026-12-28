@@ -35,6 +35,7 @@ import { useToast } from "../../components/Toast/Toast";
 import Loader from "../../components/Loader/Loader";
 import StatCard from "../../components/StatCard/StatCard";
 import styles from "./Manage.module.css";
+import InternName from "../../components/ui/InternName.jsx";
 import Account from "../Account/Account";
 import Notifications from "../Notifications/Notifications";
 import Promos from "../Promos/Promos";
@@ -1474,7 +1475,7 @@ export default function Manage({ user }) {
         {modal === "addIntern" && (
           <Modal title="Add Intern to Group" close={() => setModal("")}>
             <p className={styles.modalSub}>
-              Add an intern manually to <b>{target?.name}</b>. Offer-letter
+              Add an intern manually to <b><InternName name={target?.name} badge={target?.badge} fallback="intern" /></b>. Offer-letter
               verification is not required.
             </p>
 
@@ -1670,7 +1671,7 @@ export default function Manage({ user }) {
           >
             <div className={styles.modalSub}>
               <p>
-                You are requesting permanent deletion of <b>{target?.name}</b>.
+                You are requesting permanent deletion of <b><InternName name={target?.name} badge={target?.badge} fallback="intern" /></b>.
               </p>
 
               <p>
@@ -1908,7 +1909,7 @@ export default function Manage({ user }) {
         {modal === "invite" && (
           <Modal title="Group registration link" close={() => setModal("")}>
             <p className={styles.modalSub}>
-              Share this unique link with interns in <b>{target?.name}</b>.
+              Share this unique link with interns in <b><InternName name={target?.name} badge={target?.badge} fallback="intern" /></b>.
               Resetting the link invalidates the previous invitation.
             </p>
             <div className={styles.copyField}>
@@ -1965,7 +1966,7 @@ export default function Manage({ user }) {
                   {groupInterns.map((i) => (
                     <tr key={i._id}>
                       <td>
-                        <b>{i.name}</b>
+                        <b><InternName name={i.name} badge={i.badge} /></b>
                         <small>{i.email}</small>
                       </td>
                       <td className={styles.code}>{i.internId}</td>
@@ -2012,12 +2013,12 @@ export default function Manage({ user }) {
                     return (
                       <tr key={i._id}>
                         {/* <td>
-                          <b>{i.name}</b>
+                          <b><InternName name={i.name} badge={i.badge} /></b>
                           <small>{i.email}</small>
                         </td> */}
                         <td>
                           <div className={styles.internNameCell}>
-                            <b>{i.name}</b>
+                            <b><InternName name={i.name} badge={i.badge} /></b>
 
                             {i.offerSentStatus === "manual_admin_addition" && (
                               <span className={styles.addedTag}>Added</span>
@@ -2144,7 +2145,7 @@ export default function Manage({ user }) {
         )}
         {modal === "terminateIntern" && (
           <Modal
-            title={`Terminate ${target?.name || "intern"}`}
+            title={<>Terminate <InternName name={target?.name} badge={target?.badge} fallback="intern" /></>}
             close={() => {
               if (busy) return;
               setModal("");
@@ -2154,7 +2155,7 @@ export default function Manage({ user }) {
             <div className={styles.modalSub}>
               <p>
                 You are about to revoke internship access for{" "}
-                <b>{target?.name}</b>.
+                <b><InternName name={target?.name} badge={target?.badge} fallback="intern" /></b>.
               </p>
               <p>
                 This action will be recorded in the intern's termination
@@ -2204,7 +2205,7 @@ export default function Manage({ user }) {
 
         {modal === "reinstateIntern" && (
           <Modal
-            title={`Reinstate ${target?.name || "intern"}`}
+            title={<>Reinstate <InternName name={target?.name} badge={target?.badge} fallback="intern" /></>}
             close={() => {
               if (busy) return;
               setModal("");
@@ -2213,7 +2214,7 @@ export default function Manage({ user }) {
           >
             <div className={styles.modalSub}>
               <p>
-                You are restoring internship access for <b>{target?.name}</b>.
+                You are restoring internship access for <b><InternName name={target?.name} badge={target?.badge} fallback="intern" /></b>.
               </p>
               <p>
                 Previous termination records will remain available in the
@@ -2356,7 +2357,7 @@ export default function Manage({ user }) {
           rows={data.map((x) => (
             <tr key={x._id}>
               <td>
-                <b>{x.name}</b>
+                <b><InternName name={x.name} badge={x.badge} /></b>
                 <small>{x.email}</small>
               </td>
               <td className={styles.code}>{x.internId}</td>
@@ -2505,7 +2506,7 @@ export default function Manage({ user }) {
 
         {modal === "terminateIntern" && (
           <Modal
-            title={`Terminate ${target?.name || "intern"}`}
+            title={<>Terminate <InternName name={target?.name} badge={target?.badge} fallback="intern" /></>}
             close={() => {
               if (busy) return;
               setModal("");
@@ -2515,7 +2516,7 @@ export default function Manage({ user }) {
             <div className={styles.modalSub}>
               <p>
                 You are about to revoke internship access for{" "}
-                <b>{target?.name}</b>.
+                <b><InternName name={target?.name} badge={target?.badge} fallback="intern" /></b>.
               </p>
               <p>
                 This action will be recorded in the intern's termination
@@ -2565,7 +2566,7 @@ export default function Manage({ user }) {
 
         {modal === "reinstateIntern" && (
           <Modal
-            title={`Reinstate ${target?.name || "intern"}`}
+            title={<>Reinstate <InternName name={target?.name} badge={target?.badge} fallback="intern" /></>}
             close={() => {
               if (busy) return;
               setModal("");
@@ -2574,7 +2575,7 @@ export default function Manage({ user }) {
           >
             <div className={styles.modalSub}>
               <p>
-                You are restoring internship access for <b>{target?.name}</b>.
+                You are restoring internship access for <b><InternName name={target?.name} badge={target?.badge} fallback="intern" /></b>.
               </p>
 
               <p>
@@ -2683,7 +2684,7 @@ export default function Manage({ user }) {
           rows={data.map((r) => (
             <tr key={r._id}>
               <td>
-                <b>{r.intern?.name || "—"}</b>
+                <b><InternName name={r.intern?.name} badge={r.intern?.badge} /></b>
                 <small>{r.intern?.internId}</small>
               </td>
               <td>{r.intern?.group?.name || r.group?.name || "—"}</td>
@@ -3209,7 +3210,7 @@ export default function Manage({ user }) {
                     </div>
 
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <b>{intern.name}</b>
+                      <b><InternName name={intern.name} badge={intern.badge} /></b>
 
                       <p>
                         {intern.internId || "No intern ID"}
@@ -3284,7 +3285,7 @@ export default function Manage({ user }) {
                       </div>
 
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <b>{intern.name}</b>
+                        <b><InternName name={intern.name} badge={intern.badge} /></b>
 
                         <p>
                           {intern.internId || "No intern ID"}
@@ -3383,7 +3384,7 @@ export default function Manage({ user }) {
             rows: data.map((t) => (
               <tr key={t._id}>
                 <td>
-                  <b>{t.intern?.name || "Unknown intern"}</b>
+                  <b><InternName name={t.intern?.name} badge={t.intern?.badge} fallback="Unknown intern" /></b>
                   <small>{t.intern?.email || "—"}</small>
                 </td>
 
@@ -3522,7 +3523,7 @@ export default function Manage({ user }) {
                     >
                       <small>Selected intern</small>
                       <h3 style={{ margin: "5px 0" }}>
-                        {adjustmentIntern.name}
+                        <InternName name={adjustmentIntern.name} badge={adjustmentIntern.badge} />
                       </h3>
                       <small>{adjustmentIntern.email}</small>
                       <p style={{ margin: "8px 0 0" }}>
@@ -3655,7 +3656,7 @@ export default function Manage({ user }) {
 
               <div>
                 <small>Full name</small>
-                <b>{walletDetailIntern.name || "—"}</b>
+                <b><InternName name={walletDetailIntern.name} badge={walletDetailIntern.badge} /></b>
               </div>
 
               <div>

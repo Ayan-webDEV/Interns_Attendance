@@ -20,6 +20,7 @@ import StatCard from "../../components/StatCard/StatCard";
 import Loader from "../../components/Loader/Loader";
 import AttendanceTrend from "../../components/AttendanceTrend/AttendanceTrend";
 import styles from "./InternDashboard.module.css";
+import InternName from "../../components/ui/InternName.jsx";
 
 const APPROVED_STATUSES = new Set(["approved", "admin_corrected_present"]);
 
@@ -519,7 +520,7 @@ export default function InternDashboard({ user }) {
 
           <h1>
             Good to see you,{" "}
-            <span>{user?.name?.trim()?.split(/\s+/)?.[0] || "intern"}.</span>
+            <span><InternName name={user?.name?.trim()?.split(/\s+/)?.[0] || "intern"} badge={user?.badge} fallback="intern" />.</span>
           </h1>
 
           <p>

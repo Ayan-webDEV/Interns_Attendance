@@ -187,7 +187,7 @@ export async function runInternshipHalfwayMailSweep({ now = new Date() } = {}) {
     },
   })
     .select(
-      "_id name email internId domain status offerSentStatus internshipStartDate offerDuration group",
+      "_id name email internId badge domain status offerSentStatus internshipStartDate offerDuration group",
     )
     .populate(
       "group",
@@ -288,6 +288,7 @@ export async function runInternshipHalfwayMailSweep({ now = new Date() } = {}) {
 
         recipientEmail: user.email,
         recipientName: user.name || "",
+        recipientBadge: user.badge || "",
 
         source: "automatic",
 

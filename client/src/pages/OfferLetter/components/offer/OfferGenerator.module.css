@@ -693,7 +693,8 @@
 
 @media (max-width: 600px) {
   .componentRoot {
-    padding-bottom: 0px;
+    /* Reserve space for the fixed two-row mobile action dock. */
+    padding-bottom: 124px;
   }
 
   .actionDock {
@@ -726,6 +727,31 @@
 
   .processingDialog {
     padding: 28px 22px 24px;
+  }
+
+  /* Increase Offer Letter workspace typography for mobile readability. */
+  .componentRoot :global(.text-xs) {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .componentRoot :global(.text-sm) {
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  .componentRoot :global([class~="text-[10px]"]) {
+    font-size: 11px;
+  }
+
+  .componentRoot :global([class~="text-[11px]"]) {
+    font-size: 12px;
+  }
+
+  .componentRoot :global(input),
+  .componentRoot :global(select),
+  .componentRoot :global(textarea) {
+    font-size: 14px;
   }
 }
 

@@ -334,7 +334,7 @@ export async function queueGroupCompletionEmails(groupId) {
     },
   })
     .select(
-      "_id internId name email domain internshipStartDate offerDuration workMode whatsappGroupName whatsappGroupCode offerSentStatus status",
+      "_id internId name email badge domain internshipStartDate offerDuration workMode whatsappGroupName whatsappGroupCode offerSentStatus status",
     )
     .sort({
       name: 1,
@@ -438,6 +438,7 @@ export async function queueGroupCompletionEmails(groupId) {
         recipientEmail,
 
         recipientName: templateData.internName,
+        recipientBadge: intern.badge || "",
 
         templateData,
 

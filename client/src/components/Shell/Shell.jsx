@@ -35,6 +35,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { tokenStore } from "../../api/client";
 import styles from "./Shell.module.css";
+import InternName from "../ui/InternName.jsx";
 
 const internLinks = [
   { to: "/intern/dashboard", label: "Overview", icon: LayoutDashboard },
@@ -661,7 +662,7 @@ export default function Shell({ user, onLogout }) {
                 )}
               </div>
               <div className={styles.userMeta}>
-                <b>{user?.name || "Workspace user"}</b>
+                <b><InternName name={user?.name} badge={user?.badge} fallback="Workspace user" /></b>
                 <span>
                   {isAdmin
                     ? "Administrator"

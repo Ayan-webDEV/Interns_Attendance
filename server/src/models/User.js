@@ -739,6 +739,15 @@ const userSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
     },
 
+    // Small group-reference badge supplied with new Offer Letter records.
+    // Legacy users keep an empty value and are not backfilled.
+    badge: {
+      type: String,
+      trim: true,
+      maxlength: 7,
+      default: "",
+    },
+
     workMode: {
       type: String,
       trim: true,

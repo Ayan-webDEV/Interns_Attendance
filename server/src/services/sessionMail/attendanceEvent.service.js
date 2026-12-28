@@ -90,7 +90,7 @@ function buildTemplateData(user, attendance, stats = {}) {
 async function loadEligibleIntern(internId) {
   const user = await User.findById(internId)
     .select(
-      "_id name email internId role status offerSentStatus domain group internshipStartDate offerDuration",
+      "_id name email internId badge role status offerSentStatus domain group internshipStartDate offerDuration",
     )
     .populate(
       "group",
@@ -130,6 +130,7 @@ async function enqueueEvent({
 
     recipientEmail: user.email,
     recipientName: user.name || "",
+    recipientBadge: user.badge || "",
 
     templateData: buildTemplateData(user, attendance, stats),
 

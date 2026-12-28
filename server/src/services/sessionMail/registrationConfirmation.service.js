@@ -208,7 +208,7 @@ function buildRegistrationTemplateData(user) {
  */
 export async function queueInternshipRegistrationEmail(userId) {
   const user = await User.findById(userId)
-    .select("_id role name email internId registrationComplete domain group whatsappGroupName whatsappGroupCode internshipStartDate offerDuration")
+    .select("_id role name email internId badge registrationComplete domain group whatsappGroupName whatsappGroupCode internshipStartDate offerDuration")
     .populate("group", "name whatsappGroupCode status durationDays plannedStartDate actualStartDate actualEndDate")
     .lean();
 
@@ -239,6 +239,7 @@ export async function queueInternshipRegistrationEmail(userId) {
     internId: user._id,
     recipientEmail: user.email,
     recipientName: user.name,
+    recipientBadge: user.badge || "",
     templateData,
     source: "automatic",
   });

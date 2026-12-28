@@ -1051,6 +1051,7 @@ router.get(
       query.$or = [
         { recipientEmail: regex },
         { recipientName: regex },
+        { recipientBadge: regex },
         { eventType: regex },
         { templateKey: regex },
         { providerMessageId: regex },
@@ -1087,6 +1088,7 @@ router.get(
               "internId",
               "recipientEmail",
               "recipientName",
+              "recipientBadge",
               "status",
               "attempts",
               "availableAt",
@@ -1143,6 +1145,7 @@ router.get(
         internId: item.internId ? String(item.internId) : null,
         recipientEmail: item.recipientEmail,
         recipientName: item.recipientName || "",
+        recipientBadge: item.recipientBadge || "",
         status: item.status,
         attempts: Number(item.attempts || 0),
         availableAt: item.availableAt || null,

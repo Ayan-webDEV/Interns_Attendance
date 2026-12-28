@@ -15,6 +15,7 @@ import { createPortal } from "react-dom";
 
 import { api, saveBlob } from "../../../../api/client";
 import styles from "./StipendListGenerator.module.css";
+import InternName from "../../../../components/ui/InternName.jsx";
 
 const TEMPLATE_OPTIONS = [
   {
@@ -60,6 +61,7 @@ function normalizeGroupIntern(intern) {
     internId: intern?.internId || intern?.internID || "",
     email: intern?.email || "",
     domain: intern?.domain || "",
+    badge: intern?.badge || "",
   };
 }
 
@@ -557,7 +559,7 @@ export default function StipendListGenerator({ group, onClose, onSuccess }) {
                             <span className={styles.internInfo}>
                               <span className={styles.internNameHeading}>
                                 <strong>
-                                  {intern.name || "Unnamed intern"}
+                                  <InternName name={intern.name} badge={intern.badge} fallback="Unnamed intern" />
                                 </strong>
 
                                 {intern.offerSentStatus ===

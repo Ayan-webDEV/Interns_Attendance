@@ -53,6 +53,7 @@ export async function enqueueSessionMail({
   internId = null,
   recipientEmail,
   recipientName = "",
+  recipientBadge = "",
   templateData = {},
   source = "automatic",
   availableAt = new Date(),
@@ -93,6 +94,7 @@ export async function enqueueSessionMail({
       internId,
       recipientEmail: normalizedEmail,
       recipientName: String(recipientName || "").slice(0, 160),
+      recipientBadge: String(recipientBadge || "").trim().slice(0, 7),
       templateData:
         templateData && typeof templateData === "object" ? templateData : {},
       status: "queued",

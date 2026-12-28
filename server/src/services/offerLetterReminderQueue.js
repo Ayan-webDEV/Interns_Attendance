@@ -42,6 +42,7 @@ async function queueOrReschedule(payload, legacyDedupeKey) {
             availableAt: payload.availableAt,
             recipientEmail: payload.recipientEmail,
             recipientName: payload.recipientName,
+            recipientBadge: payload.recipientBadge || "",
             templateKey: payload.templateKey,
             eventType: payload.eventType,
             templateData: payload.templateData,
@@ -81,6 +82,7 @@ async function queueOrReschedule(payload, legacyDedupeKey) {
           availableAt: payload.availableAt,
           recipientEmail: payload.recipientEmail,
           recipientName: payload.recipientName,
+          recipientBadge: payload.recipientBadge || "",
           templateData: payload.templateData,
           lastError: "",
           providerApiNumber: null,
@@ -146,6 +148,7 @@ export async function reschedulePendingOfferOnboardingReminders() {
           availableAt: schedule.availableAt,
           lastError: "",
           providerApiNumber: null,
+          recipientBadge: String(item.recipientBadge || item.templateData?.badge || "").trim(),
         },
         $unset: { lockedAt: "", sentAt: "", providerMessageId: "" },
       },
@@ -153,7 +156,42 @@ export async function reschedulePendingOfferOnboardingReminders() {
     if (changed.modifiedCount) rescheduled += 1;
   }
 
-  return { scanned: legacyItems.length, rescheduled, duplicatesRemoved };
+  // These two known renderer/validation failures happen before the Brevo fetch,
+  // so no provider submission was accepted. Safely requeue only those failed
+  // onboarding reminders after deploying the renderer fix. Other failures are
+  // left untouched for administrator review.
+  const preflightRetry = await MailQueue.updateMany(
+    {
+      templateKey: {
+        $in: ["offer_whatsapp_join_now", "offer_whatsapp_last_call"],
+      },
+      status: "failed",
+      lastError: {
+        $regex:
+          "isOfferOnboardingEmail is not defined|Session progress rendering failed",
+        $options: "i",
+      },
+    },
+    {
+      $set: {
+        status: "queued",
+        attempts: 0,
+        availableAt: new Date(),
+        lastError: "",
+        providerApiNumber: null,
+      },
+      $unset: { lockedAt: "", sentAt: "", providerMessageId: "" },
+    },
+  );
+
+  return {
+    scanned: legacyItems.length,
+    rescheduled,
+    duplicatesRemoved,
+    requeuedPreflightFailures: Number(
+      preflightRetry.modifiedCount ?? preflightRetry.nModified ?? 0,
+    ),
+  };
 }
 
 /**
@@ -185,6 +223,7 @@ export async function enqueueOfferOnboardingReminders({ intern, whatsappLink }) 
   const templateData = {
     internName: name,
     recipientName: name,
+    badge: String(intern.badge || "").trim(),
     internId,
     domain: intern.domain || intern.position || "Internship",
     whatsappLink: safeLink,
@@ -201,6 +240,7 @@ export async function enqueueOfferOnboardingReminders({ intern, whatsappLink }) 
       internId: null,
       recipientEmail: email,
       recipientName: name,
+      recipientBadge: String(intern.badge || "").trim(),
       templateData,
       source: "automatic",
       availableAt: schedule.availableAt,

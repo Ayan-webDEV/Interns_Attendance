@@ -948,6 +948,7 @@ async function recordEmailEvent({
   internId,
   recipientEmail,
   recipientName,
+  badge = "",
   provider,
   channel = null,
   status,
@@ -958,6 +959,7 @@ async function recordEmailEvent({
     internId,
     recipientEmail: String(recipientEmail || "").toLowerCase(),
     recipientName: recipientName || "",
+    badge: String(badge || "").trim(),
     provider,
     ...(channel ? { channel } : {}),
     status,
@@ -988,6 +990,7 @@ async function markEmailSent(internId, provider, messageId, body = {}) {
       .toUpperCase(),
     email: normalizedEmail,
     domain: String(body.position || body.domain || "").trim(),
+    badge: String(body.badge || "").trim(),
     startDate: String(body.startDate || "").trim(),
     duration: String(body.duration || "").trim(),
     mode: String(body.mode || "").trim(),
@@ -1265,6 +1268,7 @@ function parseOfferRequest(req) {
   ).trim();
   const draftToken = String(body.draftToken || "").trim();
   const position = String(body.position || body.domain || "").trim();
+  const badge = String(body.badge || "").trim();
   const startDate = String(body.startDate || "").trim();
   const duration = String(body.duration || "").trim();
   const mode = String(body.mode || "").trim();
@@ -1308,6 +1312,7 @@ function parseOfferRequest(req) {
     fileName,
     draftToken,
     position,
+    badge,
     startDate,
     duration,
     mode,
@@ -1507,6 +1512,7 @@ async function sendOfferWithResend(body, res) {
           internId,
           recipientEmail,
           recipientName,
+          badge: body.badge,
           provider: channel === 2 ? "resend-channel-2" : "resend-channel-1",
           channel,
           status: "failed",
@@ -1534,6 +1540,7 @@ async function sendOfferWithResend(body, res) {
       internId,
       recipientEmail,
       recipientName,
+      badge: body.badge,
       provider: channel === 2 ? "resend-channel-2" : "resend-channel-1",
       channel,
       eventId: body.emailEventId,
@@ -1561,6 +1568,7 @@ async function sendOfferWithResend(body, res) {
         internId,
         recipientEmail,
         recipientName,
+        badge: body.badge,
         provider: channel === 2 ? "resend-channel-2" : "resend-channel-1",
         channel,
         status: "failed",
@@ -1662,6 +1670,7 @@ async function sendOfferWithBrevo(body, res) {
           internId,
           recipientEmail,
           recipientName,
+          badge: body.badge,
           provider: "brevo",
           status: "failed",
           errorMessage: message,
@@ -1686,6 +1695,7 @@ async function sendOfferWithBrevo(body, res) {
       internId,
       recipientEmail,
       recipientName,
+      badge: body.badge,
       provider: "brevo",
       status: "sent",
       messageId,
@@ -1711,6 +1721,7 @@ async function sendOfferWithBrevo(body, res) {
         internId,
         recipientEmail,
         recipientName,
+        badge: body.badge,
         provider: "brevo",
         status: "failed",
         errorMessage: error.message,
@@ -1825,6 +1836,12 @@ async function sendOffer(req, res) {
             "Offer details are incomplete. Please generate the offer again.",
         });
       }
+      if (!/^\d{1,3}:\d{1,3}$/.test(String(body.badge || "").trim())) {
+        return sendJson(res, 400, {
+          message:
+            "A valid group reference badge is required (for example 4:36 or 10:15).",
+        });
+      }
       const group = await getOrCreateWhatsAppGroup(body.whatsappLink);
       const locked = await offerIdReservationsCollection.updateOne(
         { _id: reservation._id, status: { $ne: "sending" } },
@@ -1917,6 +1934,7 @@ async function resendExistingOffer(req, res) {
       internId,
       recipientEmail: intern.email,
       recipientName: intern.name,
+      badge: String(intern.badge || "").trim(),
       subject: String(
         req.body?.subject || "Your VELoop Rewards internship offer letter",
       ),
@@ -2230,6 +2248,7 @@ router.get("/interns", requireAdmin, async (req, res) => {
           internId: 1,
           name: 1,
           email: 1,
+          badge: 1,
           domain: 1,
           startDate: 1,
           duration: 1,
@@ -3115,6 +3134,7 @@ router.post("/interns/verify", async (req, res) => {
         .trim()
         .toLowerCase(),
       domain: intern.domain || intern.position || null,
+      badge: String(intern.badge || "").trim(),
       startDate: intern.startDate || null,
       issueDate: intern.issueDate || null,
       duration: intern.duration ?? null,
@@ -3229,6 +3249,7 @@ async function getSentOfferByInternId(rawInternId) {
       .trim()
       .toLowerCase(),
     domain: record.domain || record.position || null,
+    badge: String(record.badge || "").trim(),
     startDate: record.startDate || null,
     issueDate: record.issueDate || null,
     duration: record.duration ?? null,

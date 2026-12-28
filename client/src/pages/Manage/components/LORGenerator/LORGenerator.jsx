@@ -15,6 +15,7 @@ import {
 import { api, saveBlob } from "../../../../api/client";
 import { createPortal } from "react-dom";
 import styles from "./LORGenerator.module.css";
+import InternName from "../../../../components/ui/InternName.jsx";
 
 const TEMPLATE_OPTIONS = [
   { value: "3", label: "3 Interns", description: "For a list of 3 interns" },
@@ -72,6 +73,7 @@ function normalizeGroupIntern(intern) {
     internId: intern?.internId || intern?.internID || "",
     email: intern?.email || "",
     domain: intern?.domain || "",
+    badge: intern?.badge || "",
 
     isManuallyAdded:
       intern?.isManuallyAdded === true ||
@@ -928,7 +930,7 @@ export default function LORGenerator({ group, onClose, onSuccess }) {
                             </span>
 
                             {/* <span className={styles.internInfo}>
-                              <strong>{intern.name || "Unnamed intern"}</strong>
+                              <strong><InternName name={intern.name} badge={intern.badge} fallback="Unnamed intern" /></strong>
                               <small>
                                 {intern.email || "No email"} ·{" "}
                                 {intern.internId || "No intern ID"}
@@ -940,7 +942,7 @@ export default function LORGenerator({ group, onClose, onSuccess }) {
                             <span className={styles.internInfo}>
                               <span className={styles.internNameHeading}>
                                 <strong>
-                                  {intern.name || "Unnamed intern"}
+                                  <InternName name={intern.name} badge={intern.badge} fallback="Unnamed intern" />
                                 </strong>
 
                                 {/* {intern.selectedForLorList === true && (

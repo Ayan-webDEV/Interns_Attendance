@@ -58,6 +58,7 @@ function publicRecord(record) {
       email: record.internDetails?.email || "",
       internId: record.internDetails?.internId || "",
       domain: record.internDetails?.domain || "",
+      badge: record.internDetails?.badge || "",
       internshipStartDate: record.internDetails?.internshipStartDate || null,
       internshipEndDate: record.internDetails?.internshipEndDate || null,
       internshipDuration: record.internDetails?.internshipDuration || "",

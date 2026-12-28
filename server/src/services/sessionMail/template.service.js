@@ -31,7 +31,7 @@ export const DEFAULT_SESSION_MAIL_TEMPLATES = [
   {
     templateKey: "offer_whatsapp_last_call",
     category: "onboarding",
-    displayName: "Offer Sent — Four-hour WhatsApp Last Call",
+    displayName: "Offer Sent — Seven-hour WhatsApp Last Call",
     subject:
       "Last call: join the official VELoop WhatsApp communication channel",
     fields: {

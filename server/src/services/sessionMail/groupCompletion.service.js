@@ -328,7 +328,7 @@ export async function queueGroupCompletionEmails(groupId) {
     },
   })
     .select(
-      "_id name email internId domain internshipStartDate offerSentStatus",
+      "_id name email internId badge domain internshipStartDate offerSentStatus",
     )
     .sort({ _id: 1 })
     .lean();
@@ -407,6 +407,7 @@ export async function queueGroupCompletionEmails(groupId) {
 
         recipientEmail: intern.email,
         recipientName: intern.name || "",
+        recipientBadge: intern.badge || "",
 
         templateData,
 

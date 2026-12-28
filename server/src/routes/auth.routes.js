@@ -78,6 +78,7 @@ const publicUser = (user) => ({
 
   offerIssueDate: user.offerIssueDate,
   offerDuration: user.offerDuration,
+  badge: user.badge || "",
   workMode: user.workMode,
   stipend: user.stipend,
   offerSent: user.offerSent,
@@ -435,6 +436,7 @@ router.post(
         email: offer.email,
         startDate: offer.startDate,
         domain: offer.domain,
+        badge: offer.badge || "",
         issueDate: offer.issueDate,
         duration: offer.duration,
         mode: offer.mode,
@@ -652,6 +654,7 @@ router.post(
           : undefined,
 
         offerDuration: verified.duration ?? undefined,
+        badge: verified.badge || "",
         workMode: verified.mode || undefined,
         stipend: verified.stipend ?? undefined,
 

@@ -914,7 +914,7 @@ router.get(
       group: group._id,
       role: "intern",
     })
-      .select("_id name email internId domain offerSentStatus lorListSelection")
+      .select("_id name email internId domain offerSentStatus badge lorListSelection")
       .sort({ name: 1, _id: 1 })
       .lean();
 
@@ -1133,7 +1133,7 @@ router.get(
 //         "lorListSelection.selected": true,
 //         "lorListSelection.group": group._id,
 //       })
-//         .select("_id name email internId domain lorStatus")
+//         .select("_id name email internId domain badge lorStatus")
 //         .sort({ name: 1 })
 //         .lean();
 
@@ -1216,7 +1216,7 @@ router.get(
 //       "lorListSelection.group": group._id,
 //       offerSentStatus: { $ne: "manual_admin_addition" },
 //     })
-//       .select("_id name email internId domain lorStatus")
+//       .select("_id name email internId domain badge lorStatus")
 //       .sort({ name: 1 })
 //       .lean();
 
@@ -1328,7 +1328,7 @@ router.put(
       "lorListSelection.group": group._id,
       offerSentStatus: { $ne: "manual_admin_addition" },
     })
-      .select("_id name email internId domain lorStatus")
+      .select("_id name email internId domain badge lorStatus")
       .sort({ name: 1 })
       .lean();
 
@@ -1744,7 +1744,7 @@ router.post(
         group: group._id,
         role: "intern",
       })
-        .select("_id name email internId domain offerSentStatus")
+        .select("_id name email internId domain offerSentStatus badge")
         .lean();
 
       const internMap = new Map();
@@ -1957,7 +1957,7 @@ router.post(
         role: "intern",
         offerSentStatus: "manual_admin_addition",
         internId: { $in: selectedInternIds },
-      }).select("name internId email domain offerSentStatus");
+      }).select("name internId email domain offerSentStatus badge");
 
       if (groupInterns.length !== selectedInternIds.length) {
         throw new HttpError(
@@ -2306,7 +2306,7 @@ router.get(
       group: group._id,
       role: "intern",
     })
-      .select("name email internId domain status")
+      .select("name email internId domain badge status")
       .sort({ name: 1 })
       .lean();
 
@@ -2490,7 +2490,7 @@ const exportSingleDayAttendance = async (req, res, dayOffset) => {
     group: group._id,
     role: "intern",
   })
-    .select("name email internId domain status")
+    .select("name email internId domain badge status")
     .sort({ name: 1 })
     .lean();
 
@@ -2879,7 +2879,7 @@ router.post(
         .select("-passwordHash -googleSub")
         .lean(),
       Attendance.find({ group: group._id })
-        .populate("intern", "name email internId domain whatsappNumber")
+        .populate("intern", "name email internId domain whatsappNumber badge")
         .populate("approvedBy rejectedBy correctedBy", "name email")
         .lean(),
       AttendanceSession.find({ group: group._id }).lean(),

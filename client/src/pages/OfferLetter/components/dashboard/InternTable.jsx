@@ -1,5 +1,6 @@
 
-import styles from "./InternTable.module.css";const STATUS_STYLES = {
+import styles from "./InternTable.module.css";
+import InternName from "../../../../components/ui/InternName.jsx";const STATUS_STYLES = {
   sent: "border-emerald-200 bg-emerald-50 text-emerald-700",
   success: "border-emerald-200 bg-emerald-50 text-emerald-700",
   pending: "border-amber-200 bg-amber-50 text-amber-700",
@@ -240,7 +241,7 @@ function InternTable({
 
                         <div className="min-w-0">
                           <p className="max-w-56 truncate text-sm font-semibold text-slate-900">
-                            {name}
+                            <InternName name={name} badge={record.badge} />
                           </p>
                           <p className="mt-0.5 max-w-56 truncate text-xs text-slate-500">
                             {email || "No email recorded"}

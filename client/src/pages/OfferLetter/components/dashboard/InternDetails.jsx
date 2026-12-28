@@ -1,5 +1,6 @@
 
-import styles from "./InternDetails.module.css";const STATUS_STYLES = {
+import styles from "./InternDetails.module.css";
+import InternName from "../../../../components/ui/InternName.jsx";const STATUS_STYLES = {
   sent: "border-emerald-200 bg-emerald-50 text-emerald-700",
   success: "border-emerald-200 bg-emerald-50 text-emerald-700",
   pending: "border-amber-200 bg-amber-50 text-amber-700",
@@ -124,7 +125,7 @@ function InternDetails({
               id="intern-details-title"
               className="text-lg font-semibold tracking-tight text-slate-900"
             >
-              {loading && !intern ? "Loading intern details…" : name}
+              {loading && !intern ? "Loading intern details…" : <InternName name={name} badge={intern?.badge} />}
             </h2>
             {email && (
               <p className="mt-1 break-all text-sm text-slate-500">{email}</p>
@@ -182,7 +183,7 @@ function InternDetails({
 
               <dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 <DetailItem label="Intern ID" value={intern.internId} mono />
-                <DetailItem label="Full name" value={name} />
+                <DetailItem label="Full name" value={<InternName name={name} badge={intern?.badge} />} />
                 <DetailItem label="Email address" value={email} />
                 <DetailItem
                   label="Internship domain"

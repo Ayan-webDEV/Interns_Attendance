@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import InternName from "../../../../components/ui/InternName.jsx";
 
 import {
   Activity,
@@ -218,7 +219,7 @@ function QueueDetailsModal({ record, onClose, onCopy }) {
         <div className={styles.detailGrid}>
           <div>
             <span>Recipient</span>
-            <strong>{record.recipientName || "Intern"}</strong>
+            <strong><InternName name={record.recipientName || "Intern"} badge={record.recipientBadge} fallback="Intern" /></strong>
           </div>
 
           <div>
@@ -357,7 +358,7 @@ function QueueTable({
               </td>
 
               <td>
-                <strong>{record.recipientName || "Intern"}</strong>
+                <strong><InternName name={record.recipientName || "Intern"} badge={record.recipientBadge} fallback="Intern" /></strong>
                 <small>{record.recipientEmail}</small>
               </td>
 

@@ -28,3 +28,28 @@
 .componentRoot :global(button:disabled) { cursor: not-allowed; opacity: .45; }
 .componentRoot :global(.text-red-700) { color: #b42318; }
 .componentRoot :global(.text-emerald-700) { color: #17613a; }
+
+
+/* Mobile readability: slightly larger labels, inputs and helper text. */
+@media (max-width: 600px) {
+  .componentRoot :global(label) {
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .componentRoot :global(input),
+  .componentRoot :global(select),
+  .componentRoot :global(textarea) {
+    min-height: 48px;
+    font-size: 14px;
+  }
+
+  .componentRoot :global(.text-xs) {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .componentRoot :global([class~="text-[10px]"]) {
+    font-size: 11px;
+  }
+}

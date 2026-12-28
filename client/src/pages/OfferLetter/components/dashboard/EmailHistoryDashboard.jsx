@@ -2,6 +2,7 @@ import { createPortal } from "react-dom";
 import { useMemo, useState } from "react";
 import Pagination from "../common/Pagination";
 import styles from "./EmailHistoryDashboard.module.css";
+import InternName from "../../../../components/ui/InternName.jsx";
 
 const PAGE_SIZE = 10;
 
@@ -407,7 +408,7 @@ function EmailHistoryDashboard({
                     >
                       <td className="px-5 py-4">
                         <p className="text-sm font-semibold text-slate-900">
-                          {recipientName}
+                          <InternName name={recipientName} badge={event.badge} />
                         </p>
                         <p className="mt-1 max-w-64 break-all text-xs text-slate-500">
                           {event.recipientEmail || "No email recorded"}
@@ -500,7 +501,7 @@ function EmailHistoryDashboard({
 
             <dl className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
               {[
-                ["Recipient", selectedEvent.recipientName],
+                ["Recipient", <InternName name={selectedEvent.recipientName} badge={selectedEvent.badge} />],
                 ["Email address", selectedEvent.recipientEmail],
                 ["Intern ID", selectedEvent.internId],
                 ["Provider", selectedEvent.provider],

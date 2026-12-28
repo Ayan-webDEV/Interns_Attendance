@@ -66,7 +66,7 @@ router.get(
     const transactions = await WalletTransaction.find(filter)
       .populate({
         path: "intern",
-        select: "name email internId group",
+        select: "name email internId group badge",
         populate: {
           path: "group",
           select: "name",

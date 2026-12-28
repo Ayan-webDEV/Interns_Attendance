@@ -1,4 +1,5 @@
 import React from "react";
+import InternName from "../../../../components/ui/InternName.jsx";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
@@ -191,7 +192,7 @@ export default function AccountPage({ data }) {
                       </p>
 
                       <h2 className="mt-2 break-words text-2xl font-black tracking-tight sm:text-3xl">
-                        {me.name || "Intern"}
+                        <InternName name={me.name} badge={me.badge} fallback="Intern" />
                       </h2>
 
                       <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs text-white/70 sm:justify-start">

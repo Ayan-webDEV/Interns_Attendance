@@ -140,6 +140,8 @@ export default function OfferForm({
     String(data.email || "").trim(),
   );
 
+  const badgeValid = /^\d{1,3}:\d{1,3}$/.test(String(data.badge || "").trim());
+
   const whatsappValid = (() => {
     try {
       const url = new URL(String(data.whatsappLink || "").trim());
@@ -228,6 +230,36 @@ export default function OfferForm({
                 </option>
               ))}
             </select>
+          </Field>
+
+          <Field
+            label="Group reference badge"
+            name="intern-badge"
+            required
+            hint="Example: 4:36, 4:1 or 10:15."
+            error={
+              data.badge && !badgeValid
+                ? "Use the reference format chapter:number, for example 4:36."
+                : ""
+            }
+          >
+            <input
+              type="text"
+              inputMode="text"
+              autoComplete="off"
+              maxLength={7}
+              value={data.badge || ""}
+              onChange={(event) =>
+                update(
+                  "badge",
+                  event.target.value.replace(/[^0-9:]/g, "").slice(0, 7),
+                )
+              }
+              placeholder="e.g. 4:36"
+              className={inputClass}
+              disabled={busy || isOfferGenerated}
+              aria-invalid={Boolean(data.badge) && !badgeValid}
+            />
           </Field>
 
           <Field

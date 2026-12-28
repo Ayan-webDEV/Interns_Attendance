@@ -255,6 +255,14 @@ function buildModels(connection) {
         default: "",
       },
 
+      // Optional display-only group reference badge; never merged into email content.
+      recipientBadge: {
+        type: String,
+        trim: true,
+        maxlength: 7,
+        default: "",
+      },
+
       templateData: {
         type: Schema.Types.Mixed,
         default: {},

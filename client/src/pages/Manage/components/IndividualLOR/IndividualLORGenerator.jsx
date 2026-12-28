@@ -18,6 +18,7 @@ import {
 import { api } from "../../../../api/client";
 import { useToast } from "../../../../components/Toast/Toast";
 import styles from "./IndividualLORGenerator.module.css";
+import InternName from "../../../../components/ui/InternName.jsx";
 
 const TEMPLATE_LABELS = {
   "LOR_Template_1.pdf": "Template 1",
@@ -752,7 +753,7 @@ export default function IndividualLORGenerator({ group, onClose, onSuccess }) {
                         </span>
 
                         <span className={styles.internDetails}>
-                          <strong>{intern.name || "Unnamed intern"}</strong>
+                          <strong><InternName name={intern.name} badge={intern.badge} fallback="Unnamed intern" /></strong>
                           <small>
                             {intern.internId || "No intern ID"} ·{" "}
                             {intern.domain || "Domain not available"}
@@ -857,9 +858,11 @@ export default function IndividualLORGenerator({ group, onClose, onSuccess }) {
                     <article className={styles.recordCard} key={record._id}>
                       <div className={styles.recordInfo}>
                         <strong>
-                          {record.internDetails?.name ||
-                            record.intern?.name ||
-                            "Intern"}
+                          <InternName
+                            name={record.internDetails?.name || record.intern?.name || "Intern"}
+                            badge={record.internDetails?.badge || record.intern?.badge}
+                            fallback="Intern"
+                          />
                         </strong>
 
                         <span>

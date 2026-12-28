@@ -488,6 +488,7 @@ export async function prepareIndividualLorRecord({
       email: String(intern.email).trim().toLowerCase(),
       internId: String(intern.internId).trim(),
       domain: String(intern.domain || "General").trim(),
+      badge: String(intern.badge || "").trim(),
       internshipStartDate: startDate,
       internshipEndDate: endDate,
       internshipDuration: duration,

@@ -75,6 +75,12 @@ const internDetailsSchema = new Schema(
       trim: true,
       maxlength: 160,
     },
+    badge: {
+      type: String,
+      trim: true,
+      maxlength: 7,
+      default: "",
+    },
     internshipStartDate: {
       type: Date,
       default: null,

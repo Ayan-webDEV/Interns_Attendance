@@ -27,9 +27,10 @@ const INITIAL_DATA = () => ({
   name: "",
   email: "",
   position: "",
+  badge: "",
   issueDate: todayISTISO(),
   startDate: "",
-  duration: "1 Month",
+  duration: "2 Months",
   mode: "Remote",
   stipend: DEFAULT_STIPEND,
   internId: "",
@@ -39,6 +40,10 @@ const INITIAL_DATA = () => ({
 
 function validateEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim());
+}
+
+function validateOfferBadge(value) {
+  return /^\d{1,3}:\d{1,3}$/.test(String(value || "").trim());
 }
 
 // function validateWhatsAppLink(value) {
@@ -248,6 +253,7 @@ export default function OfferGenerator() {
     data.name.trim() &&
     validateEmail(data.email) &&
     data.position &&
+    validateOfferBadge(data.badge) &&
     data.startDate &&
     data.duration &&
     data.mode &&
@@ -302,6 +308,11 @@ export default function OfferGenerator() {
 
     if (!data.position || !data.startDate || !data.duration || !data.mode) {
       setError("Complete the position, start date, duration, and mode.");
+      return;
+    }
+
+    if (!validateOfferBadge(data.badge)) {
+      setError("Enter a valid group reference badge, for example 4:36 or 10:15.");
       return;
     }
 
@@ -404,6 +415,7 @@ export default function OfferGenerator() {
         fileName: generatedFileName,
         draftToken,
         position: data.position,
+        badge: data.badge.trim(),
         startDate: data.startDate,
         duration: data.duration,
         mode: data.mode,
@@ -416,6 +428,8 @@ export default function OfferGenerator() {
         name: "",
         email: "",
         internId: "",
+        badge: "",
+        duration: "2 Months",
         issueDate: todayISTISO(),
       }));
 

@@ -1142,9 +1142,13 @@ export function renderSessionMail(template, templateData = {}) {
     throw new Error("The selected email template is missing or inactive.");
   }
 
-  const isCompletionEmail = template.templateKey === "internship_completed";
+  const queuedTemplateKey = String(template.templateKey || "").trim();
+  const isCompletionEmail = queuedTemplateKey === "internship_completed";
   const isRegistrationEmail =
-    template.templateKey === "internship_registration_completed";
+    queuedTemplateKey === "internship_registration_completed";
+  const isOfferOnboardingEmail =
+    template.category === "onboarding" ||
+    queuedTemplateKey.startsWith("offer_whatsapp_");
 
   const completionDetailsHtml = isCompletionEmail
     ? renderInternshipCompletionDetails(templateData)
@@ -1526,13 +1530,13 @@ export async function sendBrevoEmail({ api, queueItem, template }) {
     queueItem?.templateKey || template?.templateKey || "",
   ).trim();
 
-  const templateForRender =
-    queuedTemplateKey === "internship_completed"
-      ? {
-          ...template,
-          templateKey: "internship_completed",
-        }
-      : template;
+  // The queue item is authoritative: pass its key into the renderer for every
+  // message type, including onboarding reminders. This keeps layout-specific
+  // validation and rendering decisions consistent with the queued template.
+  const templateForRender = {
+    ...template,
+    templateKey: queuedTemplateKey || template?.templateKey,
+  };
 
   let templateData =
     queueItem?.templateData && typeof queueItem.templateData === "object"
@@ -1551,7 +1555,8 @@ export async function sendBrevoEmail({ api, queueItem, template }) {
   if (
     queuedTemplateKey &&
     queuedTemplateKey !== "internship_completed" &&
-    !isRegistrationEmail
+    !isRegistrationEmail &&
+    !isOfferOnboardingEmail
   ) {
     templateData = await ensureProgressTemplateData(queueItem, templateData);
   }
@@ -1561,7 +1566,8 @@ export async function sendBrevoEmail({ api, queueItem, template }) {
   if (
     queuedTemplateKey &&
     queuedTemplateKey !== "internship_completed" &&
-    !isRegistrationEmail
+    !isRegistrationEmail &&
+    !isOfferOnboardingEmail
   ) {
     const requiredProgressSections = [
       "Your Attendance &amp; Internship Progress",

@@ -1,5 +1,6 @@
 import styles from "./AttendanceHeader.module.css";
 import { useEffect, useState } from "react";
+import InternName from "../../../components/ui/InternName.jsx";
 
 /* -------------------------------------------------------------------------- */
 /* Helpers                                                                    */
@@ -217,7 +218,7 @@ export default function AttendanceHeader({
           </div>
 
           <h1>
-            Welcome back, <span>{displayName.split(" ")[0]}!</span>
+            Welcome back, <span><InternName name={displayName.split(" ")[0]} badge={user?.badge} /></span>!
           </h1>
 
           <p className={styles.subtitle}>
