@@ -312,7 +312,9 @@ export default function OfferGenerator() {
     }
 
     if (!validateOfferBadge(data.badge)) {
-      setError("Enter a valid group reference badge, for example 4:36 or 10:15.");
+      setError(
+        "Enter a valid group reference badge, for example 4:36 or 10:15.",
+      );
       return;
     }
 
@@ -428,7 +430,7 @@ export default function OfferGenerator() {
         name: "",
         email: "",
         internId: "",
-        badge: "",
+        // badge: "",
         duration: "2 Months",
         issueDate: todayISTISO(),
       }));

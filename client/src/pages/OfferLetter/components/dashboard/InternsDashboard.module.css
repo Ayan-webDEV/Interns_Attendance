@@ -1,28 +1,513 @@
+.componentRoot {
+  min-width: 0;
+  color: var(--ol-ink, #091d13);
+}
+.componentRoot :global(.rounded-2xl),
+.componentRoot :global(.rounded-3xl) {
+  border-radius: 20px;
+}
+.componentRoot :global(.border-slate-200),
+.componentRoot :global(.border-line),
+.componentRoot :global(.border-brand-100) {
+  border-color: #d6e2d9;
+}
+.componentRoot :global(.shadow-sm),
+.componentRoot :global(.shadow-card) {
+  box-shadow: 0 13px 32px rgba(8, 41, 27, 0.055);
+}
+.componentRoot :global(.text-slate-950),
+.componentRoot :global(.text-slate-900),
+.componentRoot :global(.text-ink-950),
+.componentRoot :global(.text-ink-900) {
+  color: #091d13;
+}
+.componentRoot :global(.text-slate-600),
+.componentRoot :global(.text-slate-500),
+.componentRoot :global(.text-ink-500) {
+  color: #52675a;
+}
+.componentRoot :global(.text-brand-700),
+.componentRoot :global(.text-brand-800) {
+  color: #105b38;
+}
+.componentRoot :global(.bg-brand-50),
+.componentRoot :global(.bg-brand-100) {
+  background: #eff7e9;
+}
+.componentRoot :global(.border-brand-200) {
+  border-color: #cfe0d1;
+}
+.componentRoot :global(.bg-white) {
+  background: #fff;
+}
+.componentRoot :global(button),
+.componentRoot :global(a) {
+  transition:
+    transform 150ms ease,
+    background-color 150ms ease,
+    box-shadow 150ms ease;
+}
+.componentRoot :global(button:focus-visible),
+.componentRoot :global(a:focus-visible),
+.componentRoot :global(input:focus-visible),
+.componentRoot :global(select:focus-visible) {
+  outline: 3px solid rgba(215, 255, 82, 0.52);
+  outline-offset: 2px;
+}
 
-.componentRoot { min-width:0; color:var(--ol-ink,#091d13); }
-.componentRoot :global(.rounded-2xl), .componentRoot :global(.rounded-3xl) { border-radius:20px; }
-.componentRoot :global(.border-slate-200), .componentRoot :global(.border-line), .componentRoot :global(.border-brand-100) { border-color:#d6e2d9; }
-.componentRoot :global(.shadow-sm), .componentRoot :global(.shadow-card) { box-shadow:0 13px 32px rgba(8,41,27,.055); }
-.componentRoot :global(.text-slate-950), .componentRoot :global(.text-slate-900), .componentRoot :global(.text-ink-950), .componentRoot :global(.text-ink-900) { color:#091d13; }
-.componentRoot :global(.text-slate-600), .componentRoot :global(.text-slate-500), .componentRoot :global(.text-ink-500) { color:#52675a; }
-.componentRoot :global(.text-brand-700), .componentRoot :global(.text-brand-800) { color:#105b38; }
-.componentRoot :global(.bg-brand-50), .componentRoot :global(.bg-brand-100) { background:#eff7e9; }
-.componentRoot :global(.border-brand-200) { border-color:#cfe0d1; }
-.componentRoot :global(.bg-white) { background:#fff; }
-.componentRoot :global(button), .componentRoot :global(a) { transition:transform 150ms ease, background-color 150ms ease, box-shadow 150ms ease; }
-.componentRoot :global(button:focus-visible), .componentRoot :global(a:focus-visible), .componentRoot :global(input:focus-visible), .componentRoot :global(select:focus-visible) { outline:3px solid rgba(215,255,82,.52); outline-offset:2px; }
+.componentRoot :global(h1) {
+  color: #091d13;
+  font-size: clamp(30px, 3vw, 43px);
+  font-weight: 950;
+  letter-spacing: -0.06em;
+}
+.componentRoot :global(table) {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.componentRoot :global(thead) {
+  background: #eef5ef;
+}
+.componentRoot :global(th) {
+  color: #4f6657;
+  font-size: 9px;
+  font-weight: 950;
+  letter-spacing: 0.12em;
+}
+.componentRoot :global(td) {
+  color: #294333;
+  border-color: #e3ebe4;
+}
+.componentRoot :global(tbody tr:hover td) {
+  background: #f8fbf8;
+}
+.componentRoot :global(input),
+.componentRoot :global(select) {
+  border-color: #cbdacf;
+  border-radius: 11px;
+}
+.processingBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100001;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(3, 18, 11, 0.72);
+  backdrop-filter: blur(9px);
+}
+.processingDialog {
+  width: min(100%, 430px);
+  padding: 30px;
+  border: 1px solid #d7e4da;
+  border-radius: 23px;
+  text-align: center;
+  background: #fff;
+  box-shadow: 0 32px 100px rgba(0, 0, 0, 0.3);
+}
+.processingDialog h3 {
+  margin: 12px 0 7px;
+  color: #091d13;
+  font-size: 21px;
+  font-weight: 950;
+}
+.processingDialog p {
+  color: #53685b;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.processingSpinner {
+  width: 32px;
+  height: 32px;
+  margin: 0 auto;
+  border: 3px solid #d7e8d8;
+  border-top-color: #0c603b;
+  border-radius: 50%;
+  animation: internSpin 0.7s linear infinite;
+}
+@keyframes internSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 
-.componentRoot :global(h1) { color:#091d13; font-size:clamp(30px,3vw,43px); font-weight:950; letter-spacing:-.06em; }
-.componentRoot :global(table) { width:100%; border-collapse:separate; border-spacing:0; }
-.componentRoot :global(thead) { background:#eef5ef; }
-.componentRoot :global(th) { color:#4f6657; font-size:9px; font-weight:950; letter-spacing:.12em; }
-.componentRoot :global(td) { color:#294333; border-color:#e3ebe4; }
-.componentRoot :global(tbody tr:hover td) { background:#f8fbf8; }
-.componentRoot :global(input), .componentRoot :global(select) { border-color:#cbdacf; border-radius:11px; }
-.processingBackdrop { position:fixed; inset:0; z-index:100001; display:grid; place-items:center; padding:20px; background:rgba(3,18,11,.72); backdrop-filter:blur(9px); }
-.processingDialog { width:min(100%,430px); padding:30px; border:1px solid #d7e4da; border-radius:23px; text-align:center; background:#fff; box-shadow:0 32px 100px rgba(0,0,0,.3); }
-.processingDialog h3 { margin:12px 0 7px; color:#091d13; font-size:21px; font-weight:950; }
-.processingDialog p { color:#53685b; font-size:12px; line-height:1.7; }
-.processingSpinner { width:32px; height:32px; margin:0 auto; border:3px solid #d7e8d8; border-top-color:#0c603b; border-radius:50%; animation:internSpin .7s linear infinite; }
-@keyframes internSpin { to { transform:rotate(360deg); } }
+/* =========================================
+   INTERN DETAILS MODAL ACTION BUTTONS
+========================================= */
 
+.modalActionButton {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 42px;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 13px;
+
+  border: 1px solid transparent;
+  border-radius: 10px;
+
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+
+  cursor: pointer;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* =========================================
+   EDIT INTERN — EMERALD
+========================================= */
+
+.editInternButton {
+  color: #ffffff;
+  background: #047857;
+  border-color: #059669;
+}
+
+.editInternButton:hover:not(:disabled) {
+  color: #ffffff;
+  background: #065f46;
+  border-color: #10b981;
+  transform: translateY(-1px);
+}
+
+.editInternButton:active:not(:disabled) {
+  color: #ffffff;
+  background: #064e3b;
+  border-color: #047857;
+  transform: scale(0.98);
+}
+
+.editInternButton:focus-visible {
+  outline: 3px solid #6ee7b7;
+  outline-offset: 3px;
+}
+
+.editInternButton:disabled {
+  color: #647d70;
+  background: #dce9e1;
+  border-color: #b8cbbd;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+/* =========================================
+   SAVE CHANGES — GREEN
+========================================= */
+
+.saveInternButton {
+  color: #ffffff;
+  background: #15803d;
+  border-color: #16a34a;
+}
+
+.saveInternButton:hover:not(:disabled) {
+  color: #ffffff;
+  background: #166534;
+  border-color: #22c55e;
+  transform: translateY(-1px);
+}
+
+.saveInternButton:active:not(:disabled) {
+  color: #ffffff;
+  background: #14532d;
+  border-color: #15803d;
+  transform: scale(0.98);
+}
+
+.saveInternButton:focus-visible {
+  outline: 3px solid #86efac;
+  outline-offset: 3px;
+}
+
+.saveInternButton:disabled {
+  color: #d1e5d5;
+  background: #527d60;
+  border-color: #527d60;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+/* =========================================
+   DELETE INTERN — RED
+========================================= */
+
+.deleteInternButton {
+  color: #ffffff;
+  background: #be123c;
+  border-color: #e11d48;
+}
+
+.deleteInternButton:hover:not(:disabled) {
+  color: #ffffff;
+  background: #9f1239;
+  border-color: #f43f5e;
+  transform: translateY(-1px);
+}
+
+.deleteInternButton:active:not(:disabled) {
+  color: #ffffff;
+  background: #881337;
+  border-color: #be123c;
+  transform: scale(0.98);
+}
+
+.deleteInternButton:focus-visible {
+  outline: 3px solid #fda4af;
+  outline-offset: 3px;
+}
+
+.deleteInternButton:disabled {
+  color: #edd5da;
+  background: #95626e;
+  border-color: #95626e;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+/* =========================================
+   DOWNLOAD OFFER — ORANGE
+========================================= */
+
+.downloadOfferButton {
+  color: #ffffff;
+  background: #c2410c;
+  border-color: #ea580c;
+}
+
+.downloadOfferButton:hover:not(:disabled) {
+  color: #ffffff;
+  background: #9a3412;
+  border-color: #f97316;
+  transform: translateY(-1px);
+}
+
+.downloadOfferButton:active:not(:disabled) {
+  color: #ffffff;
+  background: #7c2d12;
+  border-color: #c2410c;
+  transform: scale(0.98);
+}
+
+.downloadOfferButton:focus-visible {
+  outline: 3px solid #fdba74;
+  outline-offset: 3px;
+}
+
+.downloadOfferButton:disabled {
+  color: #f6dfca;
+  background: #a87855;
+  border-color: #a87855;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+/* =========================================
+   RESEND OFFER — BLUE
+========================================= */
+
+.resendOfferButton {
+  color: #ffffff;
+  background: #1d4ed8;
+  border-color: #2563eb;
+}
+
+.resendOfferButton:hover:not(:disabled) {
+  color: #ffffff;
+  background: #1e40af;
+  border-color: #3b82f6;
+  transform: translateY(-1px);
+}
+
+.resendOfferButton:active:not(:disabled) {
+  color: #ffffff;
+  background: #1e3a8a;
+  border-color: #1d4ed8;
+  transform: scale(0.98);
+}
+
+.resendOfferButton:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 3px;
+}
+
+.resendOfferButton:disabled {
+  color: #d8e4fa;
+  background: #657fae;
+  border-color: #657fae;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+/* =========================================
+   CLOSE DETAILS — DARK NAVY
+========================================= */
+
+.closeDetailsButton {
+  color: #ffffff;
+  background: #0f172a;
+  border-color: #334155;
+}
+
+.closeDetailsButton:hover:not(:disabled) {
+  color: #ffffff;
+  background: #020617;
+  border-color: #64748b;
+  transform: translateY(-1px);
+}
+
+.closeDetailsButton:active:not(:disabled) {
+  color: #ffffff;
+  background: #111827;
+  border-color: #475569;
+  transform: scale(0.98);
+}
+
+.closeDetailsButton:focus-visible {
+  outline: 3px solid #94a3b8;
+  outline-offset: 3px;
+}
+
+.closeDetailsButton:disabled {
+  color: #cbd5e1;
+  background: #475569;
+  border-color: #64748b;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+/* =========================================
+   CANCEL EDIT — SLATE
+========================================= */
+
+.cancelEditButton {
+  color: #ffffff;
+  background: #475569;
+  border-color: #64748b;
+}
+
+.cancelEditButton:hover:not(:disabled) {
+  color: #ffffff;
+  background: #334155;
+  border-color: #94a3b8;
+  transform: translateY(-1px);
+}
+
+.cancelEditButton:active:not(:disabled) {
+  color: #ffffff;
+  background: #1e293b;
+  border-color: #475569;
+  transform: scale(0.98);
+}
+
+.cancelEditButton:focus-visible {
+  outline: 3px solid #cbd5e1;
+  outline-offset: 3px;
+}
+
+.cancelEditButton:disabled {
+  color: #e2e8f0;
+  background: #64748b;
+  border-color: #64748b;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+/* =========================================
+   INTERN TABLE — ACTIONS BUTTON
+========================================= */
+
+.internActionsButton {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+
+  padding: 8px 14px;
+
+  border: 1px solid #17613a;
+  border-radius: 9px;
+
+  color: #ffffff;
+  background: #14532d;
+
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+
+  box-shadow: 0 2px 5px rgba(20, 83, 45, 0.12);
+
+  cursor: pointer;
+
+  transition:
+    color 160ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+/* Hover */
+
+.internActionsButton:hover:not(:disabled) {
+  color: #102b1d;
+  background: #d9f76a;
+  border-color: #c5e84e;
+
+  transform: translateY(-1px);
+
+  box-shadow: 0 4px 12px rgba(217, 247, 106, 0.25);
+}
+
+/* Active */
+
+.internActionsButton:active:not(:disabled) {
+  color: #102b1d;
+  background: #b9df45;
+  border-color: #a8ce37;
+
+  transform: scale(0.97);
+
+  box-shadow: none;
+}
+
+/* Focus */
+
+.internActionsButton:focus-visible {
+  outline: 3px solid #86efac;
+  outline-offset: 3px;
+}
+
+/* Disabled */
+
+.internActionsButton:disabled {
+  color: #82968a;
+  background: #e5ece7;
+  border-color: #cbd8ce;
+
+  cursor: not-allowed;
+  opacity: 1;
+
+  transform: none;
+  box-shadow: none;
+}

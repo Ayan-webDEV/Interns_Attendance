@@ -10,6 +10,7 @@ import { arrayBufferToBase64, buildPdf, downloadPdf } from "../../utils/pdf.js";
 import OfferConfirmationModal from "../common/OfferConfirmationModal.jsx";
 import InternsSkeleton from "../../skeletons/InternsSkeleton.jsx";
 import styles from "./InternsDashboard.module.css";
+import InternName from "../../../../components/ui/InternName.jsx";
 
 const PAGE_SIZE = 10;
 
@@ -33,7 +34,7 @@ const DOMAIN_OPTIONS = [
   "Data Analysis Intern",
 ];
 
-const DURATION_OPTIONS = ["1 Month", "3 Months", "6 Months"];
+const DURATION_OPTIONS = ["1 Month", "2 Months", "3 Months", "6 Months"];
 const MODE_OPTIONS = ["Remote", "Hybrid", "On-site"];
 const STATUS_OPTIONS = ["sent", "pending", "failed"];
 
@@ -374,7 +375,7 @@ function InternDetailsModal({ internId, onClose, onDeleted }) {
 
                   <div className="min-w-0 flex-1">
                     <h3 className="break-words text-lg font-semibold text-slate-900">
-                      {name}
+                      <InternName name={name} badge={intern?.badge} />
                     </h3>
                     <p className="mt-1 break-all text-sm text-slate-500">
                       {email}
@@ -450,13 +451,47 @@ function InternDetailsModal({ internId, onClose, onDeleted }) {
                 </dl>
               </section>
 
-              <section className="rounded-2xl border border-brand-100 bg-brand-50/40 p-4 sm:p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div><h3 className="text-sm font-bold text-slate-900">Manage intern record</h3><p className="mt-1 text-xs text-slate-500">Edit profile information or permanently delete this intern.</p></div>
-                  <div className="flex gap-2"><button type="button" onClick={() => setEditing((v) => !v)} className="rounded-lg border border-brand-200 bg-white px-3 py-2 text-xs font-bold text-brand-700">{editing ? "Cancel edit" : "Edit details"}</button><button type="button" disabled={saving} onClick={deleteIntern} className="rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-50">Delete intern</button></div>
-                </div>
-                {editing && <div className="mt-4 grid gap-3 sm:grid-cols-2">{[["name","Full name"],["email","Email address"],["domain","Domain"],["startDate","Start date"],["duration","Duration"],["mode","Mode"],["stipend","Stipend"]].map(([key,label]) => <label key={key} className="text-xs font-semibold text-slate-600">{label}<input className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-brand-400" value={editForm[key] || ""} onChange={(e) => setEditForm((old) => ({ ...old, [key]: e.target.value }))} /></label>)}<div className="sm:col-span-2"><button type="button" onClick={saveInternChanges} disabled={saving} className="rounded-lg bg-brand-600 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">{saving ? "Saving…" : "Save intern changes"}</button></div></div>}
-              </section>
+              {editing && (
+                <section className="rounded-2xl border border-brand-100 bg-brand-50/40 p-4 sm:p-5">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Edit intern information
+                    </h3>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Update the intern profile, then save your changes from the modal footer.
+                    </p>
+                  </div>
+
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    {[
+                      ["name", "Full name"],
+                      ["email", "Email address"],
+                      ["domain", "Domain"],
+                      ["startDate", "Start date"],
+                      ["duration", "Duration"],
+                      ["mode", "Mode"],
+                      ["stipend", "Stipend"],
+                    ].map(([key, label]) => (
+                      <label
+                        key={key}
+                        className="text-xs font-semibold text-slate-600"
+                      >
+                        {label}
+                        <input
+                          className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-brand-400"
+                          value={editForm[key] || ""}
+                          onChange={(event) =>
+                            setEditForm((old) => ({
+                              ...old,
+                              [key]: event.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </section>
+              )}
 
               <section>
                 <SectionHeading count={emailHistory.length}>
@@ -533,21 +568,85 @@ function InternDetailsModal({ internId, onClose, onDeleted }) {
           )}
         </div>
 
-        <div className="flex justify-end border-t border-slate-200 bg-slate-50 px-5 py-4 sm:px-7">
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100"
+        <div className="shrink-0 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:px-7 sm:py-4">
+          <div
+            className={`ml-auto grid w-full max-w-4xl grid-cols-2 gap-2 ${
+              editing
+                ? "md:grid-cols-3 xl:grid-cols-4"
+                : "md:grid-cols-3 xl:grid-cols-3"
+            }`}
           >
-            Close details
-          </button>
+            {intern && (
+              editing ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditing(false);
+                    setEditForm({
+                      name: intern.name || "",
+                      email: intern.email || "",
+                      domain: intern.domain || "",
+                      startDate: intern.startDate || "",
+                      duration: intern.duration || "",
+                      mode: intern.mode || "",
+                      stipend: intern.stipend || "",
+                    });
+                  }}
+                  disabled={saving}
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 shadow-sm transition hover:border-slate-400 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                >
+                  Cancel edit
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setEditing(true)}
+                  disabled={saving}
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2.5 text-xs font-bold text-emerald-800 shadow-sm transition hover:border-emerald-500 hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-200 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                >
+                  Edit intern
+                </button>
+              )
+            )}
+
+            {intern && editing && (
+              <button
+                type="button"
+                onClick={saveInternChanges}
+                disabled={saving}
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-emerald-700 bg-emerald-700 px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:border-emerald-800 hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-200 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+              >
+                {saving ? "Saving…" : "Save changes"}
+              </button>
+            )}
+
+            {intern && (
+              <button
+                type="button"
+                onClick={deleteIntern}
+                disabled={saving}
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-rose-300 bg-rose-50 px-3 py-2.5 text-xs font-bold text-rose-800 shadow-sm transition hover:border-rose-500 hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-rose-200 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+              >
+                Delete intern
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={saving}
+              className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-slate-700 bg-slate-800 px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:border-slate-900 hover:bg-slate-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-300 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+            >
+              Close details
+            </button>
+          </div>
         </div>
       </section>
     </div>
     <OfferConfirmationModal
       open={deleteConfirmOpen}
       title="Delete this sent offer record?"
-      description={`This permanently removes the saved Offer Letter record for ${intern?.name || internId}. This action cannot be undone.`}
+      description={<>This permanently removes the saved Offer Letter record for <InternName name={intern?.name || internId} badge={intern?.badge} />. This action cannot be undone.</>}
       confirmLabel={saving ? "Deleting…" : "Delete record"}
       tone="danger"
       loading={saving}
@@ -1113,7 +1212,7 @@ function InternsDashboard() {
                           </div>
                           <div className="min-w-0">
                             <p className="max-w-56 truncate text-sm font-semibold text-slate-900">
-                              {name}
+                              <InternName name={name} badge={intern?.badge} />
                             </p>
                             <p className="mt-1 max-w-56 truncate text-xs text-slate-500">
                               {getInternEmail(intern)}
