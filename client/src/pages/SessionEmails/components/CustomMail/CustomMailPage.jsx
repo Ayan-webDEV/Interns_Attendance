@@ -528,7 +528,7 @@ function ComposePanel() {
               />
             </label>
           </div>
-          <div className={styles.formFooter}>
+          {/* <div className={styles.formFooter}>
             <label className={styles.testInput}>
               <span>Test recipient</span>
               <input
@@ -550,7 +550,7 @@ function ComposePanel() {
               )}
               {testing ? "Queueing test..." : "Send test mail"}
             </button>
-          </div>
+          </div> */}
         </section>
 
         <aside className={styles.panel}>
