@@ -29,6 +29,8 @@ import {
   Check,
   AlertTriangle,
   FileText,
+  FolderKanban,
+  Loader2,
 } from "lucide-react";
 import { api, saveBlob } from "../../api/client";
 import { useToast } from "../../components/Toast/Toast";
@@ -74,10 +76,22 @@ const blankGroup = {
   plannedStartDate: "",
   durationDays: 28,
 };
+
+const todayInIndia = () => {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+};
 export default function Manage({ user }) {
   const loc = useLocation();
   const toast = useToast();
   const rawPath = loc.pathname;
+  const loadedPathRef = useRef("");
   const normalizedPath = rawPath.startsWith("/intern/")
     ? rawPath.replace("/intern", "")
     : rawPath;
@@ -89,6 +103,16 @@ export default function Manage({ user }) {
   const [lorGroup, setLorGroup] = useState(null);
   const [individualLorGroup, setIndividualLorGroup] = useState(null);
   const [stipendGroup, setStipendGroup] = useState(null);
+  const [projectAssignGroup, setProjectAssignGroup] = useState(null);
+  const [projectEligibleInterns, setProjectEligibleInterns] = useState([]);
+  const [projectEligibleLoading, setProjectEligibleLoading] = useState(false);
+  const [projectEligibleError, setProjectEligibleError] = useState("");
+  const [projectAssignMode, setProjectAssignMode] = useState("all");
+  const [projectSelectedInternIds, setProjectSelectedInternIds] = useState([]);
+  const [projectAssignedDate, setProjectAssignedDate] = useState(todayInIndia);
+  const [projectDurationDays, setProjectDurationDays] = useState("");
+  const [projectAssignBusy, setProjectAssignBusy] = useState(false);
+  const [projectAssignResult, setProjectAssignResult] = useState(null);
   const [completionPassword, setCompletionPassword] = useState("");
   const [completionApprovalStep, setCompletionApprovalStep] = useState("first");
   const [groupCategory, setGroupCategory] = useState("active");
@@ -106,6 +130,21 @@ export default function Manage({ user }) {
     [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false),
     [search, setSearch] = useState(""),
+    [internPage, setInternPage] = useState(1),
+    [internPagination, setInternPagination] = useState({
+      page: 1,
+      limit: 10,
+      total: 0,
+      totalPages: 0,
+    }),
+    [attendanceSearch, setAttendanceSearch] = useState(""),
+    [attendancePage, setAttendancePage] = useState(1),
+    [attendancePagination, setAttendancePagination] = useState({
+      page: 1,
+      limit: 10,
+      total: 0,
+      totalPages: 0,
+    }),
     [groupFilter, setGroupFilter] = useState(""),
     [from, setFrom] = useState(""),
     [to, setTo] = useState(""),
@@ -198,14 +237,24 @@ export default function Manage({ user }) {
     [path],
   );
   const load = useCallback(async () => {
-    setLoading(true);
+    // Keep the current page mounted during search and pagination requests.
+    // The full loader is only needed when opening a different admin section.
+    if (loadedPathRef.current !== path) setLoading(true);
     try {
       const gr = await api("/groups");
       setGroups(gr.groups || []);
       let endpoint = "";
       if (path === "/admin/groups") endpoint = "/groups";
-      else if (path === "/admin/interns")
-        endpoint = `/admin/interns?q=${encodeURIComponent(search)}${groupFilter ? `&groupId=${groupFilter}` : ""}`;
+      else if (path === "/admin/interns") {
+        const params = new URLSearchParams({
+          q: search,
+          page: String(internPage),
+          limit: "10",
+        });
+
+        if (groupFilter) params.set("groupId", groupFilter);
+        endpoint = `/admin/interns?${params.toString()}`;
+      }
       // else if (path === "/admin/approvals")
       //   endpoint = `/attendance/admin/approvals${groupFilter ? `?groupId=${groupFilter}` : ""}`;
       else if (path === "/admin/approvals") {
@@ -224,9 +273,20 @@ export default function Manage({ user }) {
         }`;
 
         setApprovalError("");
-      } else if (path === "/admin/attendance")
-        endpoint = `/attendance/admin/report?${new URLSearchParams({ ...(groupFilter ? { groupId: groupFilter } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}), ...(sessionFilter ? { sessionNumber: sessionFilter } : {}) })}`;
-      else if (path === "/admin/wallet")
+      } else if (path === "/admin/attendance") {
+        const params = new URLSearchParams({
+          page: String(attendancePage),
+          limit: "10",
+        });
+
+        if (groupFilter) params.set("groupId", groupFilter);
+        if (from) params.set("from", from);
+        if (to) params.set("to", to);
+        if (sessionFilter) params.set("sessionNumber", sessionFilter);
+        if (attendanceSearch.trim()) params.set("q", attendanceSearch.trim());
+
+        endpoint = `/attendance/admin/report?${params.toString()}`;
+      } else if (path === "/admin/wallet")
         endpoint = `/wallet/admin/transactions${groupFilter ? `?groupId=${groupFilter}` : ""}`;
       else if (path === "/admin/promos") endpoint = "/promo-codes";
       else if (path === "/admin/notifications") endpoint = "/notifications";
@@ -270,6 +330,26 @@ export default function Manage({ user }) {
         res.notifications ||
         [];
       setData(Array.isArray(arr) ? arr : []);
+      if (path === "/admin/interns") {
+        setInternPagination(
+          res.pagination || {
+            page: internPage,
+            limit: 10,
+            total: arr.length,
+            totalPages: arr.length ? Math.ceil(arr.length / 10) : 0,
+          },
+        );
+      }
+      if (path === "/admin/attendance") {
+        setAttendancePagination(
+          res.pagination || {
+            page: attendancePage,
+            limit: 10,
+            total: arr.length,
+            totalPages: arr.length ? Math.ceil(arr.length / 10) : 0,
+          },
+        );
+      }
       if (path === "/admin/approvals") {
         setApprovalError("");
       }
@@ -284,10 +364,37 @@ export default function Manage({ user }) {
         );
       }
       setData([]);
+      if (path === "/admin/interns") {
+        setInternPagination({
+          page: internPage,
+          limit: 10,
+          total: 0,
+          totalPages: 0,
+        });
+      }
+      if (path === "/admin/attendance") {
+        setAttendancePagination({
+          page: attendancePage,
+          limit: 10,
+          total: 0,
+          totalPages: 0,
+        });
+      }
     } finally {
+      loadedPathRef.current = path;
       setLoading(false);
     }
-  }, [path, search, groupFilter, from, to, sessionFilter]);
+  }, [
+    path,
+    search,
+    internPage,
+    attendanceSearch,
+    attendancePage,
+    groupFilter,
+    from,
+    to,
+    sessionFilter,
+  ]);
   useEffect(() => {
     load();
   }, [load]);
@@ -645,6 +752,83 @@ export default function Manage({ user }) {
         else await api("/groups", { method: "POST", body: form });
       },
       editing ? "Group details updated." : "Group created.",
+    );
+  };
+
+  const openProjectAssignment = async (group) => {
+    setProjectAssignGroup(group);
+    setProjectEligibleInterns([]);
+    setProjectSelectedInternIds([]);
+    setProjectAssignMode("all");
+    setProjectAssignResult(null);
+    setProjectEligibleError("");
+    setProjectAssignedDate(todayInIndia());
+    setProjectDurationDays("");
+    setProjectEligibleLoading(true);
+    setModal("assignProjects");
+
+    try {
+      const response = await api(`/projects/assignments/eligible/${group._id}`);
+      setProjectEligibleInterns(response.interns || []);
+    } catch (error) {
+      setProjectEligibleError(error.message || "Unable to load this group's interns.");
+      toast(error.message || "Unable to load this group's interns.", "error");
+    } finally {
+      setProjectEligibleLoading(false);
+    }
+  };
+
+  const closeProjectAssignment = () => {
+    if (projectAssignBusy) return;
+    setModal("");
+    setProjectAssignGroup(null);
+    setProjectAssignResult(null);
+    setProjectSelectedInternIds([]);
+  };
+
+  const submitGroupProjectAssignment = async (event) => {
+    event.preventDefault();
+    if (!projectAssignGroup || projectAssignBusy) return;
+    if (projectAssignMode === "selected" && !projectSelectedInternIds.length) {
+      toast("Select at least one intern to assign a project.", "error");
+      return;
+    }
+    if (!projectAssignedDate) {
+      toast("Choose the project assignment date.", "error");
+      return;
+    }
+
+    setProjectAssignBusy(true);
+    try {
+      const response = await api(`/projects/assignments/group/${projectAssignGroup._id}`, {
+        method: "POST",
+        body: {
+          mode: projectAssignMode,
+          userIds: projectAssignMode === "selected" ? projectSelectedInternIds : [],
+          assignedDate: projectAssignedDate,
+          ...(projectDurationDays ? { durationDays: Number(projectDurationDays) } : {}),
+        },
+      });
+      const result = response.result || response;
+      setProjectAssignResult(result);
+      toast(
+        `${result.queued || 0} project email(s) queued · ${result.skipped || 0} skipped · ${result.failed || 0} failed.`,
+        result.failed || result.skipped ? "info" : "success",
+      );
+      await load();
+    } catch (error) {
+      toast(error.message || "Automatic project assignment failed.", "error");
+    } finally {
+      setProjectAssignBusy(false);
+    }
+  };
+
+  const toggleProjectIntern = (internId, checked) => {
+    const key = String(internId);
+    setProjectSelectedInternIds((previous) =>
+      checked
+        ? previous.includes(key) ? previous : [...previous, key]
+        : previous.filter((value) => value !== key),
     );
   };
 
@@ -1313,6 +1497,14 @@ export default function Manage({ user }) {
                   <FileText size={14} />
                   Individual LOR
                 </button>
+                <button
+                  onClick={() => openProjectAssignment(g)}
+                  title="Automatically assign domain-matched projects to this group's interns"
+                  className={styles.assignProjectGroupBtn}
+                >
+                  <FolderKanban size={14} />
+                  Assign Project
+                </button>
                 <div
                   className={`flex gap-3 mt-1 md:w-full justify-center ${styles.actionCont} `}
                 >
@@ -1656,6 +1848,156 @@ export default function Manage({ user }) {
                 </button>
               </div>
             </form>
+          </Modal>
+        )}
+
+        {modal === "assignProjects" && (
+          <Modal
+            title="Automatically assign projects"
+            close={closeProjectAssignment}
+          >
+            <div className={styles.projectAssignIntro}>
+              <div className={styles.projectAssignIntroIcon}><FolderKanban size={18} /></div>
+              <div>
+                <strong>{projectAssignGroup?.name || "Internship group"}</strong>
+                <p>Projects are matched to each intern's domain and assigned sequentially within that domain.</p>
+              </div>
+            </div>
+
+            {projectAssignResult ? (
+              <div className={styles.projectAssignResultWrap}>
+                <div className={styles.projectAssignSummary}>
+                  <div><strong>{projectAssignResult.queued || 0}</strong><span>Queued</span></div>
+                  <div><strong>{projectAssignResult.skipped || 0}</strong><span>Skipped</span></div>
+                  <div><strong>{projectAssignResult.failed || 0}</strong><span>Failed</span></div>
+                  <div><strong>{projectAssignResult.total || 0}</strong><span>Processed</span></div>
+                </div>
+                <p className={styles.projectAssignResultNote}>
+                  Every successfully queued project email will be processed by the existing Session Mail queue. The existing project reminder is scheduled after the initial assignment email is sent successfully.
+                </p>
+                <div className={styles.projectAssignResultList}>
+                  {(projectAssignResult.results || []).map((item, index) => (
+                    <div className={styles.projectAssignResultRow} key={`${item.internId || item.email || index}-${index}`}>
+                      <div className={styles.projectAssignResultIdentity}>
+                        <strong>{item.name || item.internId || item.email || "Intern"}</strong>
+                        <span>{item.internId || item.email || "—"} · {item.domain || "Domain not set"}</span>
+                      </div>
+                      {item.assignment?.projectId ? (
+                        <span className={styles.projectAssignedId}>{item.assignment.projectId}</span>
+                      ) : (
+                        <span className={styles.projectAssignmentIssue}>{item.reason || item.error || "Skipped"}</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <div className={styles.modalActions}>
+                  <button type="button" className={styles.primary} onClick={closeProjectAssignment}>Done</button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={submitGroupProjectAssignment} className={styles.projectAssignForm}>
+                <div className={styles.projectAssignModeGrid}>
+                  <label className={`${styles.projectAssignModeCard} ${projectAssignMode === "all" ? styles.projectAssignModeActive : ""}`}>
+                    <input
+                      type="radio"
+                      name="groupProjectAssignMode"
+                      value="all"
+                      checked={projectAssignMode === "all"}
+                      onChange={() => setProjectAssignMode("all")}
+                    />
+                    <span><strong>Assign ALL</strong><small>Assign a domain-matched project to every active intern in this group, including manually added interns.</small></span>
+                  </label>
+                  <label className={`${styles.projectAssignModeCard} ${projectAssignMode === "selected" ? styles.projectAssignModeActive : ""}`}>
+                    <input
+                      type="radio"
+                      name="groupProjectAssignMode"
+                      value="selected"
+                      checked={projectAssignMode === "selected"}
+                      onChange={() => setProjectAssignMode("selected")}
+                    />
+                    <span><strong>Assign selected</strong><small>Select the specific active interns who should receive projects.</small></span>
+                  </label>
+                </div>
+
+                <div className={styles.projectAssignDateGrid}>
+                  <label>
+                    <span>Assigned date</span>
+                    <input type="date" value={projectAssignedDate} onChange={(event) => setProjectAssignedDate(event.target.value)} required />
+                  </label>
+                  <label>
+                    <span>Override duration (days) · optional</span>
+                    <input type="number" min="1" max="3650" value={projectDurationDays} onChange={(event) => setProjectDurationDays(event.target.value)} placeholder="Use each project's default duration" />
+                  </label>
+                </div>
+
+                <div className={styles.projectInternListHeader}>
+                  <div><strong>Eligible interns</strong><small>Registered and manually added active group members are included.</small></div>
+                  <span>{projectEligibleInterns.length}</span>
+                </div>
+
+                {projectEligibleLoading ? (
+                  <div className={styles.projectInternSkeleton} role="status" aria-label="Loading group interns">
+                    {Array.from({ length: 5 }, (_, index) => (
+                      <div className={styles.projectInternSkeletonRow} key={index}>
+                        <i /><span /><b />
+                      </div>
+                    ))}
+                  </div>
+                ) : projectEligibleError ? (
+                  <div className={styles.projectAssignError}>{projectEligibleError}</div>
+                ) : (
+                  <>
+                    {projectAssignMode === "all" ? (
+                      <div className={styles.projectAssignAllNote}>
+                        <strong>{projectEligibleInterns.length} active intern(s) will be processed.</strong>
+                        <span>All listed interns are included, including manually added accounts tagged "Added". Interns without a configured active project domain will be reported as skipped.</span>
+                      </div>
+                    ) : null}
+                    <div className={styles.projectInternList}>
+                      {projectEligibleInterns.map((intern) => {
+                        const rowContent = (
+                          <>
+                            {projectAssignMode === "selected" ? (
+                              <input
+                                type="checkbox"
+                                checked={projectSelectedInternIds.includes(String(intern._id))}
+                                onChange={(event) => toggleProjectIntern(intern._id, event.target.checked)}
+                              />
+                            ) : null}
+                            <span className={styles.projectInternIdentity}>
+                              <strong>{intern.name || "Unnamed intern"}</strong>
+                              <small>{intern.internId || "No intern ID"} · {intern.email || "No email"}</small>
+                            </span>
+                            <span className={styles.projectInternMeta}>
+                              <span className={styles.projectDomainTag}>{intern.domain || "Domain not set"}</span>
+                              {intern.isManuallyAdded ? <span className={styles.projectAddedTag}>Added</span> : null}
+                            </span>
+                          </>
+                        );
+                        return projectAssignMode === "selected" ? (
+                          <label className={styles.projectInternOption} key={intern._id}>{rowContent}</label>
+                        ) : (
+                          <div className={styles.projectInternOption} key={intern._id}>{rowContent}</div>
+                        );
+                      })}
+                      {!projectEligibleInterns.length ? <p className={styles.projectAssignEmpty}>No active interns were found in this group.</p> : null}
+                    </div>
+                  </>
+                )}
+
+                <div className={styles.projectAssignSequenceNote}>
+                  <strong>Sequential domain allocation</strong>
+                  <span>Within each domain, projects are assigned in Project ID order (001 → 002 → 003). The sequence restarts at the first project only after the active projects in that domain have all been used. Each domain maintains its own sequence.</span>
+                </div>
+
+                <div className={styles.modalActions}>
+                  <button type="button" className={styles.ghost} onClick={closeProjectAssignment} disabled={projectAssignBusy}>Cancel</button>
+                  <button type="submit" className={styles.assignProjectSubmit} disabled={projectAssignBusy || projectEligibleLoading || Boolean(projectEligibleError) || !projectEligibleInterns.length || (projectAssignMode === "selected" && !projectSelectedInternIds.length)}>
+                    {projectAssignBusy ? <><Loader2 size={15} className={styles.projectAssignSpinner} /> Queueing projects…</> : <><FolderKanban size={15} /> {projectAssignMode === "all" ? `Assign all ${projectEligibleInterns.length}` : `Assign ${projectSelectedInternIds.length} selected`}</>}
+                  </button>
+                </div>
+              </form>
+            )}
           </Modal>
         )}
 
@@ -2332,13 +2674,19 @@ export default function Manage({ user }) {
             <input
               placeholder="Search name, email, intern ID, phone or domain"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setInternPage(1);
+              }}
             />
           </div>
           <Select
             label="All groups"
             value={groupFilter}
-            onChange={setGroupFilter}
+            onChange={(value) => {
+              setGroupFilter(value);
+              setInternPage(1);
+            }}
             options={groups.map((g) => ({ label: g.name, value: g._id }))}
           />
         </div>
@@ -2427,6 +2775,7 @@ export default function Manage({ user }) {
             </tr>
           ))}
         />
+        <PaginationControls pagination={internPagination} itemLabel="interns" onPageChange={setInternPage} />
         {data.length === 0 && <Empty text="No interns match this search." />}
         {modal === "transfer" && (
           <Modal
@@ -2628,7 +2977,7 @@ export default function Manage({ user }) {
       <div className={styles.page}>
         <Head
           title={title}
-          sub="Filter attendance history by date range, group and session."
+          sub="Search attendance by intern and filter history by date range, group and session."
           action={
             <button className={styles.ghost} onClick={load}>
               <RefreshCw size={15} /> Refresh
@@ -2636,10 +2985,26 @@ export default function Manage({ user }) {
           }
         />
         <div className={styles.filters}>
+          <div className={styles.search}>
+            <Search size={16} />
+            <input
+              type="search"
+              aria-label="Search attendance by intern name, email or intern ID"
+              placeholder="Search by name, email or intern ID"
+              value={attendanceSearch}
+              onChange={(e) => {
+                setAttendanceSearch(e.target.value);
+                setAttendancePage(1);
+              }}
+            />
+          </div>
           <Select
             label="All groups"
             value={groupFilter}
-            onChange={setGroupFilter}
+            onChange={(value) => {
+              setGroupFilter(value);
+              setAttendancePage(1);
+            }}
             options={groups.map((g) => ({ label: g.name, value: g._id }))}
           />
           <label className={styles.dateFilter}>
@@ -2647,7 +3012,10 @@ export default function Manage({ user }) {
             <input
               type="date"
               value={from}
-              onChange={(e) => setFrom(e.target.value)}
+              onChange={(e) => {
+                setFrom(e.target.value);
+                setAttendancePage(1);
+              }}
             />
           </label>
           <label className={styles.dateFilter}>
@@ -2655,13 +3023,19 @@ export default function Manage({ user }) {
             <input
               type="date"
               value={to}
-              onChange={(e) => setTo(e.target.value)}
+              onChange={(e) => {
+                setTo(e.target.value);
+                setAttendancePage(1);
+              }}
             />
           </label>
           <Select
             label="Session"
             value={sessionFilter}
-            onChange={setSessionFilter}
+            onChange={(value) => {
+              setSessionFilter(value);
+              setAttendancePage(1);
+            }}
             options={[
               { label: "Session 1", value: "1" },
               { label: "Session 2", value: "2" },
@@ -2714,6 +3088,7 @@ export default function Manage({ user }) {
             </tr>
           ))}
         />
+        <PaginationControls pagination={attendancePagination} itemLabel="records" onPageChange={setAttendancePage} />
         {data.length === 0 && (
           <Empty text="No records found for the selected filters." />
         )}
@@ -4388,6 +4763,46 @@ function DataTable({ headers, rows }) {
         </thead>
         <tbody>{rows}</tbody>
       </table>
+    </div>
+  );
+}
+function PaginationControls({ pagination, itemLabel, onPageChange }) {
+  const page = Math.max(1, Number(pagination?.page) || 1);
+  const limit = Math.max(1, Number(pagination?.limit) || 10);
+  const total = Math.max(0, Number(pagination?.total) || 0);
+  const totalPages = Math.max(
+    1,
+    Number(pagination?.totalPages) || Math.ceil(total / limit),
+  );
+  const start = total ? (page - 1) * limit + 1 : 0;
+  const end = Math.min(page * limit, total);
+
+  return (
+    <div className={styles.paginationBar}>
+      <span className={styles.paginationSummary}>
+        Showing <b>{start}–{end}</b> of <b>{total}</b> {itemLabel}
+      </span>
+      <div className={styles.paginationActions}>
+        <button
+          type="button"
+          className={styles.paginationButton}
+          onClick={() => onPageChange(Math.max(1, page - 1))}
+          disabled={page <= 1}
+        >
+          Previous
+        </button>
+        <span className={styles.paginationCurrent}>
+          Page {page} of {totalPages}
+        </span>
+        <button
+          type="button"
+          className={styles.paginationButton}
+          onClick={() => onPageChange(Math.min(totalPages, page + 1))}
+          disabled={page >= totalPages || total === 0}
+        >
+          Next
+        </button>
+      </div>
     </div>
   );
 }

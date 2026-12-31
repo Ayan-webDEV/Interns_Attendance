@@ -12,6 +12,9 @@ function build(connection) {
       normalizedName: { type: String, required: true, unique: true, index: true },
       prefix: { type: String, required: true, uppercase: true, trim: true, match: /^[A-Z]{2,6}$/, unique: true, index: true },
       themeColor: { type: String, default: "#176847", match: /^#[0-9a-fA-F]{6}$/ },
+      // Last project allocated in this domain's assignment sequence. Updated
+      // with compare-and-set so concurrent batches reserve different projects.
+      lastAssignedProjectId: { type: String, default: null, trim: true },
       isActive: { type: Boolean, default: true, index: true },
       createdBy: { type: Schema.Types.ObjectId, default: null },
       updatedBy: { type: Schema.Types.ObjectId, default: null },
