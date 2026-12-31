@@ -3262,6 +3262,175 @@ async function getSentOfferByInternId(rawInternId) {
   };
 }
 
+async function getSentOffersByEmails(rawEmails) {
+  if (!internsCollection) {
+    throw new Error("Offer Letter database is not connected.");
+  }
+
+  const emails = [...new Set((Array.isArray(rawEmails) ? rawEmails : [rawEmails])
+    .map((value) => String(value || "").trim().toLowerCase())
+    .filter((value) => /^\S+@\S+\.\S+$/.test(value)))];
+  if (!emails.length) return [];
+
+  const records = await internsCollection
+    .find(
+      {
+        email: { $in: emails },
+        offerSent: true,
+        $or: [{ offerStatus: "sent" }, { offerStatus: { $exists: false } }],
+      },
+      {
+        collation: { locale: "en", strength: 2 },
+        projection: {
+          internId: 1, name: 1, email: 1, domain: 1, position: 1, badge: 1,
+          startDate: 1, issueDate: 1, duration: 1, mode: 1, stipend: 1,
+          groupSequenceNumber: 1, offerSentAt: 1, offerStatus: 1,
+        },
+      },
+    )
+    .toArray();
+
+  const grouped = new Map();
+  for (const record of records) {
+    const key = String(record.email || "").trim().toLowerCase();
+    const current = grouped.get(key) || [];
+    current.push(record);
+    grouped.set(key, current);
+  }
+
+  return emails.map((email) => {
+    const matches = grouped.get(email) || [];
+    if (matches.length > 1) {
+      return { email, error: "Multiple sent offer records match this email address." };
+    }
+    if (!matches.length) return { email, offer: null };
+
+    const record = matches[0];
+    return {
+      email,
+      offer: {
+        internId: String(record.internId || "").trim(),
+        name: String(record.name || "").trim(),
+        email: String(record.email || email).trim().toLowerCase(),
+        domain: record.domain || record.position || null,
+        badge: String(record.badge || "").trim(),
+        startDate: record.startDate || null,
+        issueDate: record.issueDate || null,
+        duration: record.duration ?? null,
+        mode: record.mode || null,
+        stipend: record.stipend ?? null,
+        groupSequenceNumber: record.groupSequenceNumber || null,
+        offerSent: true,
+        offerStatus: record.offerStatus || "sent",
+        offerSentAt: record.offerSentAt || null,
+      },
+    };
+  });
+}
+
+async function getLatestSentOffersByEmails(rawEmails) {
+  if (!internsCollection) {
+    throw new Error("Offer Letter database is not connected.");
+  }
+
+  const emails = [...new Set(
+    (Array.isArray(rawEmails) ? rawEmails : [rawEmails])
+      .map((value) => String(value || "").trim().toLowerCase())
+      .filter((value) => /^\S+@\S+\.\S+$/.test(value)),
+  )];
+  if (!emails.length) return [];
+
+  const sentFilter = {
+    offerSent: true,
+    $or: [{ offerStatus: "sent" }, { offerStatus: { $exists: false } }],
+  };
+
+  // An email can have historical sent offer records. Choose the newest
+  // record deterministically instead of returning a 409 for one recipient.
+  const emailMatches = await internsCollection
+    .find(
+      { ...sentFilter, email: { $in: emails } },
+      {
+        collation: { locale: "en", strength: 2 },
+        projection: { internId: 1, email: 1, offerSentAt: 1, issueDate: 1, updatedAt: 1, createdAt: 1 },
+      },
+    )
+    .sort({ offerSentAt: -1, issueDate: -1, updatedAt: -1, createdAt: -1, _id: -1 })
+    .toArray();
+
+  const latestByEmail = new Map();
+  for (const record of emailMatches) {
+    const key = String(record.email || "").trim().toLowerCase();
+    if (key && !latestByEmail.has(key) && record.internId) latestByEmail.set(key, record);
+  }
+
+  const emailInternPairs = [...latestByEmail.entries()].map(([email, record]) => ({
+    email,
+    internId: String(record.internId || "").trim(),
+  })).filter((pair) => pair.internId);
+  const internMatches = emailInternPairs.length
+    ? await internsCollection
+        .find(
+          {
+            offerSent: true,
+            $and: [
+              { $or: [{ offerStatus: "sent" }, { offerStatus: { $exists: false } }] },
+              { $or: emailInternPairs },
+            ],
+          },
+          {
+            collation: { locale: "en", strength: 2 },
+            projection: {
+              internId: 1, name: 1, email: 1, mode: 1, duration: 1,
+              offerSentAt: 1, issueDate: 1, updatedAt: 1, createdAt: 1,
+            },
+          },
+        )
+        .sort({ offerSentAt: -1, issueDate: -1, updatedAt: -1, createdAt: -1, _id: -1 })
+        .toArray()
+    : [];
+
+  const latestByEmailAndInternId = new Map();
+  for (const record of internMatches) {
+    const emailKey = String(record.email || "").trim().toLowerCase();
+    const internIdKey = String(record.internId || "").trim();
+    const key = `${emailKey}|${internIdKey}`;
+    if (emailKey && internIdKey && !latestByEmailAndInternId.has(key)) {
+      latestByEmailAndInternId.set(key, record);
+    }
+  }
+
+  return emails.map((email) => {
+    const emailRecord = latestByEmail.get(email);
+    if (!emailRecord) return { email, offer: null };
+
+    // Fetch only the allowed personal details using this email's resolved Intern ID.
+    const internId = String(emailRecord.internId || "").trim();
+    const detail = latestByEmailAndInternId.get(`${email}|${internId}`);
+    if (!detail) return { email, offer: null };
+
+    return {
+      email,
+      offer: {
+        email: String(detail.email || email).trim().toLowerCase(),
+        name: String(detail.name || "").trim(),
+        internId: String(detail.internId || "").trim(),
+        mode: detail.mode ?? "",
+        duration: detail.duration ?? "",
+        offerSent: true,
+        offerStatus: "sent",
+      },
+    };
+  });
+}
+
+async function getSentOfferByEmail(rawEmail) {
+  const result = await getSentOffersByEmails([rawEmail]);
+  if (!result.length) return null;
+  if (result[0].error) throw new Error(result[0].error);
+  return result[0].offer;
+}
+
 async function closeOfferMongoDB() {
   if (offerConnection) {
     await offerConnection.close();
@@ -3275,5 +3444,8 @@ module.exports = {
   connectOfferMongoDB,
   closeOfferMongoDB,
   getSentOfferByInternId,
+  getSentOfferByEmail,
+  getSentOffersByEmails,
+  getLatestSentOffersByEmails,
   setOfferSentHook,
 };

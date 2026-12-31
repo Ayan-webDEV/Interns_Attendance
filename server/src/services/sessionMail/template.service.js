@@ -449,6 +449,8 @@ export function validateTemplatePatch(payload = {}) {
       "Verdana",
       "Trebuchet MS",
       "Tahoma",
+      "Poppins",
+      "Nunito",
     ];
 
     for (const [field, rawValue] of Object.entries(payload.design)) {

@@ -140,7 +140,7 @@ function buildModels(connection) {
       category: {
         type: String,
         // enum: ["missed", "positive", "milestone"],
-        enum: ["missed", "positive", "milestone", "onboarding"],
+        enum: ["missed", "positive", "milestone", "onboarding", "project_assignment", "project_resend", "project_reminder", "custom", "custom_resend"],
         required: true,
         index: true,
       },
@@ -165,6 +165,7 @@ function buildModels(connection) {
         subheading: { type: String, default: "" },
         paragraph: { type: String, default: "" },
         secondaryParagraph: { type: String, default: "" },
+        paragraphs: { type: [String], default: [] },
         ctaLabel: { type: String, default: "" },
         ctaUrl: { type: String, default: "" },
         footer: { type: String, default: "" },
@@ -237,6 +238,12 @@ function buildModels(connection) {
         required: true,
       },
 
+      campaignId: {
+        type: String,
+        default: "",
+        index: true,
+      },
+
       internId: {
         type: Schema.Types.ObjectId,
         default: null,
@@ -307,6 +314,9 @@ function buildModels(connection) {
         default: "",
       },
 
+      reminderQueueId: { type: String, default: "" },
+      reminderScheduledAt: { type: Date, default: null },
+
       lastError: {
         type: String,
         default: "",
@@ -340,7 +350,7 @@ function buildModels(connection) {
 
       permissionType: {
         type: String,
-        enum: ["view_api", "add_api", "edit_api", "edit_templates"],
+        enum: ["view_api", "add_api", "edit_api", "edit_templates", "add_project", "edit_project", "assign_project", "edit_project_templates"],
         required: true,
         index: true,
       },

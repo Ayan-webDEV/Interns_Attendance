@@ -53,6 +53,7 @@ export async function enqueueSessionMail({
   internId = null,
   recipientEmail,
   recipientName = "",
+  recipientBadge = "",
   templateData = {},
   source = "automatic",
   availableAt = new Date(),
@@ -93,6 +94,7 @@ export async function enqueueSessionMail({
       internId,
       recipientEmail: normalizedEmail,
       recipientName: String(recipientName || "").slice(0, 160),
+      recipientBadge: String(recipientBadge || "").trim().slice(0, 7),
       templateData:
         templateData && typeof templateData === "object" ? templateData : {},
       status: "queued",
@@ -140,6 +142,31 @@ async function writeWorkerAudit({ action, queueItem, metadata = {} }) {
       "[SessionMailQueue] Audit write failed:",
       error?.message || error,
     );
+  }
+}
+
+
+async function syncProjectAssignmentState(queueItem, status, details = {}) {
+  const assignmentId = queueItem?.templateData?.assignmentId;
+  if (!assignmentId) return;
+  try {
+    const mongoose = (await import("mongoose")).default;
+    if (!mongoose.isValidObjectId(String(assignmentId))) return;
+    const { getProjectModels } = await import("../../models/sessionMail/project.models.js");
+    const { ProjectAssignment } = getProjectModels();
+    if (queueItem.eventType === "project_reminder") {
+      await ProjectAssignment.updateOne(
+        { _id: assignmentId },
+        { $set: { reminderStatus: status === "sent" ? "sent" : status === "failed" ? "failed" : "queued", ...(details.error ? { lastError: String(details.error).slice(0, 1000) } : {}) } },
+      );
+    } else if (queueItem.eventType === "project_assignment") {
+      await ProjectAssignment.updateOne(
+        { _id: assignmentId },
+        { $set: { status, ...(status === "sent" ? { sentAt: details.sentAt || new Date(), lastError: "" } : {}), ...(details.error ? { lastError: String(details.error).slice(0, 1000) } : {}) } },
+      );
+    }
+  } catch (error) {
+    console.error("[ProjectAssignment] Could not synchronize queue state:", error?.message || error);
   }
 }
 
@@ -379,6 +406,8 @@ async function failItem(queueItem, errorMessage) {
     },
   );
 
+  await syncProjectAssignmentState(queueItem, "failed", { error: errorMessage });
+
   await writeWorkerAudit({
     action: "SESSION_MAIL_DELIVERY_FAILED",
     queueItem,
@@ -398,10 +427,20 @@ function isPermanentProviderError(error) {
 async function processOneQueueItem(queueItem, now) {
   const { EmailTemplate, MailQueue } = getSessionMailModels();
 
-  const template = await EmailTemplate.findOne({
-    templateKey: queueItem.templateKey,
-    isActive: true,
-  }).lean();
+  const isCustomMailQueueItem = [
+    "custom_mail",
+    "custom_mail_test",
+    "custom_mail_reminder",
+  ].includes(queueItem.eventType);
+  const customTemplateSnapshot = queueItem.templateData?.customTemplateSnapshot;
+  const template = isCustomMailQueueItem &&
+    customTemplateSnapshot?.templateKey === queueItem.templateKey &&
+    customTemplateSnapshot?.isActive !== false
+      ? { ...customTemplateSnapshot, isActive: true }
+      : await EmailTemplate.findOne({
+          templateKey: queueItem.templateKey,
+          isActive: true,
+        }).lean();
 
   if (!template) {
     await failItem(
@@ -473,6 +512,66 @@ async function processOneQueueItem(queueItem, now) {
       },
     });
 
+    await syncProjectAssignmentState(queueItem, "sent", { sentAt: updated?.sentAt || new Date() });
+
+    // A custom-mail follow-up is created only after Brevo accepted the first
+    // message. Its schedule is anchored to the successful delivery time.
+    if (queueItem.eventType === "custom_mail") {
+      const reminderTemplateKey = String(queueItem.templateData?.reminderTemplateKey || "").trim();
+      if (reminderTemplateKey) {
+        try {
+          const sentAt = updated?.sentAt || new Date();
+          const campaignId = String(queueItem.campaignId || queueItem.templateData?.campaignId || "");
+          const reminder = await enqueueSessionMail({
+            dedupeKey: `custom-mail-reminder:${campaignId}:${String(queueItem._id)}`,
+            eventType: "custom_mail_reminder",
+            templateKey: reminderTemplateKey,
+            campaignId,
+            internId: queueItem.internId || null,
+            recipientEmail: queueItem.recipientEmail,
+            recipientName: queueItem.recipientName || "Applicant",
+            recipientBadge: queueItem.recipientBadge || "",
+            source: "admin",
+            availableAt: new Date(sentAt.getTime() + 90 * 60 * 1000),
+            templateData: {
+              internName: queueItem.templateData?.internName || queueItem.recipientName || "Applicant",
+              internId: queueItem.templateData?.internId || "",
+              domain: queueItem.templateData?.domain || "",
+              groupName: queueItem.templateData?.groupName || "",
+              badge: queueItem.templateData?.badge || queueItem.recipientBadge || "",
+              startDate: queueItem.templateData?.startDate || "",
+              duration: queueItem.templateData?.duration || "",
+              mode: queueItem.templateData?.mode || "",
+              stipend: queueItem.templateData?.stipend || "",
+              campaignId,
+              originalSubject: queueItem.templateData?.customEmailSubject || "",
+              senderName: queueItem.templateData?.senderName || "",
+              isCustomMailReminder: true,
+              recipientMatchedOffer: queueItem.templateData?.recipientMatchedOffer === true,
+              customTemplateSnapshot: queueItem.templateData?.reminderTemplateSnapshot || null,
+            },
+          });
+          await MailQueue.updateOne(
+            { _id: queueItem._id },
+            { $set: { reminderQueueId: String(reminder.queueItem?._id || ""), reminderScheduledAt: sentAt } },
+          );
+        } catch (reminderError) {
+          console.error("[CustomMail] Could not schedule 90-minute reminder:", reminderError?.message || reminderError);
+        }
+      }
+    }
+
+    // Schedule the four-hour project reminder only after the initial assignment
+    // email has been accepted by Brevo. Resend/reminder events never recurse.
+    if (queueItem.eventType === "project_assignment") {
+      try {
+        const { scheduleProjectReminderAfterSend } = await import("../projectAssigner.service.js");
+        await scheduleProjectReminderAfterSend(queueItem, updated?.sentAt || new Date());
+      } catch (error) {
+        console.error("[ProjectAssignment] Reminder scheduling failed:", error?.message || error);
+      }
+    }
+
     return {
       outcome: updated ? "sent" : "sent_update_missing",
       apiNumber: api.apiNumber,
@@ -518,6 +617,65 @@ async function processOneQueueItem(queueItem, now) {
   }
 }
 
+async function recoverCustomMailReminders({ limit = 25 } = {}) {
+  const { MailQueue } = getSessionMailModels();
+  const pending = await MailQueue.find({
+    eventType: "custom_mail",
+    status: "sent",
+    "templateData.reminderTemplateKey": { $exists: true, $ne: "" },
+    $or: [{ reminderQueueId: "" }, { reminderQueueId: { $exists: false } }],
+  })
+    .sort({ sentAt: 1 })
+    .limit(Math.min(100, Math.max(1, Number(limit) || 25)))
+    .lean();
+
+  let scheduled = 0;
+  for (const queueItem of pending) {
+    try {
+      const reminderTemplateKey = String(queueItem.templateData?.reminderTemplateKey || "").trim();
+      if (!reminderTemplateKey || !queueItem.sentAt) continue;
+      const campaignId = String(queueItem.campaignId || queueItem.templateData?.campaignId || "");
+      const reminder = await enqueueSessionMail({
+        dedupeKey: `custom-mail-reminder:${campaignId}:${String(queueItem._id)}`,
+        eventType: "custom_mail_reminder",
+        templateKey: reminderTemplateKey,
+        campaignId,
+        internId: queueItem.internId || null,
+        recipientEmail: queueItem.recipientEmail,
+        recipientName: queueItem.recipientName || "Applicant",
+        recipientBadge: queueItem.recipientBadge || "",
+        source: "admin",
+        availableAt: new Date(new Date(queueItem.sentAt).getTime() + 90 * 60 * 1000),
+        templateData: {
+          internName: queueItem.templateData?.internName || queueItem.recipientName || "Applicant",
+          internId: queueItem.templateData?.internId || "",
+          domain: queueItem.templateData?.domain || "",
+          groupName: queueItem.templateData?.groupName || "",
+          badge: queueItem.templateData?.badge || queueItem.recipientBadge || "",
+          startDate: queueItem.templateData?.startDate || "",
+          duration: queueItem.templateData?.duration || "",
+          mode: queueItem.templateData?.mode || "",
+          stipend: queueItem.templateData?.stipend || "",
+          campaignId,
+          originalSubject: queueItem.templateData?.customEmailSubject || "",
+          senderName: queueItem.templateData?.senderName || "",
+          isCustomMailReminder: true,
+          recipientMatchedOffer: queueItem.templateData?.recipientMatchedOffer === true,
+          customTemplateSnapshot: queueItem.templateData?.reminderTemplateSnapshot || null,
+        },
+      });
+      await MailQueue.updateOne(
+        { _id: queueItem._id, $or: [{ reminderQueueId: "" }, { reminderQueueId: { $exists: false } }] },
+        { $set: { reminderQueueId: String(reminder.queueItem?._id || ""), reminderScheduledAt: queueItem.sentAt } },
+      );
+      scheduled += 1;
+    } catch (error) {
+      console.error("[CustomMail] Reminder recovery failed:", error?.message || error);
+    }
+  }
+  return { scanned: pending.length, scheduled };
+}
+
 /**
  * Processes the oldest due messages first.
  *
@@ -541,7 +699,26 @@ export async function runSessionMailQueueProcessor({
     waiting: 0,
     stoppedForQuota: false,
     stoppedForNoApi: false,
+    projectRemindersRecovered: 0,
+    customMailRemindersRecovered: 0,
   };
+
+  try {
+    const recoveredCustom = await recoverCustomMailReminders({ limit: 25 });
+    summary.customMailRemindersRecovered = recoveredCustom.scheduled;
+  } catch (error) {
+    console.error("[CustomMail] Reminder recovery sweep failed:", error?.message || error);
+  }
+
+  // Recover four-hour reminders if the original send succeeded but a transient
+  // database/queue issue prevented its reminder from being enqueued.
+  try {
+    const { ensurePendingProjectReminders } = await import("../projectAssigner.service.js");
+    const recovered = await ensurePendingProjectReminders({ limit: 25 });
+    summary.projectRemindersRecovered = recovered.scheduled;
+  } catch (error) {
+    console.error("[ProjectAssignment] Pending reminder recovery failed:", error?.message || error);
+  }
 
   for (let index = 0; index < batchSize; index += 1) {
     const queueItem = await claimNextQueueItem(now);

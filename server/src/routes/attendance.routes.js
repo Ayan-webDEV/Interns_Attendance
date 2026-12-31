@@ -1161,13 +1161,39 @@ router.get(
       filter.sessionNumber = sessionNumber;
     }
 
-    const records = await Attendance.find(filter)
+    const search = String(req.query.q || "").trim();
+    if (search) {
+      const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const searchRegex = new RegExp(escapedSearch, "i");
+      const matchingInterns = await User.find({
+        role: "intern",
+        $or: [
+          { name: searchRegex },
+          { email: searchRegex },
+          { internId: searchRegex },
+        ],
+      })
+        .select("_id")
+        .lean();
+
+      filter.intern = { $in: matchingInterns.map((intern) => intern._id) };
+    }
+
+    const paginationRequested =
+      req.query.page !== undefined || req.query.limit !== undefined;
+    const pageValue = Number.parseInt(req.query.page, 10);
+    const limitValue = Number.parseInt(req.query.limit, 10);
+    const page = Number.isFinite(pageValue) && pageValue > 0 ? pageValue : 1;
+    const limit =
+      Number.isFinite(limitValue) && limitValue > 0
+        ? Math.min(limitValue, 100)
+        : 10;
+
+    const attendanceQuery = Attendance.find(filter)
       .populate({
         path: "intern",
-        // select: "name email internId domain group missedAttendanceCount",
         select:
           "name email internId domain group missedAttendanceCount offerSentStatus badge",
-
         populate: {
           path: "group",
           select: "name",
@@ -1177,12 +1203,32 @@ router.get(
       .sort({
         dateKey: -1,
         sessionNumber: 1,
-      })
-      .limit(5000)
-      .lean();
+      });
+
+    let records;
+    let pagination;
+
+    if (paginationRequested) {
+      const [total, pageRecords] = await Promise.all([
+        Attendance.countDocuments(filter),
+        attendanceQuery.skip((page - 1) * limit).limit(limit).lean(),
+      ]);
+
+      records = pageRecords;
+      pagination = {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      };
+    } else {
+      // Preserve the existing report response for dashboard and export callers.
+      records = await attendanceQuery.limit(5000).lean();
+    }
 
     res.json({
       records,
+      ...(pagination ? { pagination } : {}),
     });
   }),
 );

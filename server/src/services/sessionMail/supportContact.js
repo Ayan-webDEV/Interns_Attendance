@@ -32,6 +32,7 @@ export function buildSessionMailSupportMailto({
   templateKey = "session_update",
   templateData = {},
   introMessage = "I need assistance regarding my internship or session update.",
+  includeSessionDetails = true,
 } = {}) {
   const supportEmail = getSessionMailSupportEmail();
   const templateLabel = cleanLine(templateKey, "session_update").replaceAll(
@@ -50,12 +51,14 @@ export function buildSessionMailSupportMailto({
     introMessage,
     "",
     `Email Type: ${templateLabel}`,
-    `Intern Name: ${internName}`,
-    `Intern ID: ${cleanLine(templateData.internId)}`,
-    `Internship Domain: ${cleanLine(templateData.domain || templateData.internshipDomain)}`,
-    `Internship Group: ${cleanLine(templateData.groupName)}`,
-    `Session Number: ${cleanLine(templateData.sessionNumber || templateData.sessionLabel)}`,
-    `Session Date: ${cleanLine(templateData.sessionDate || templateData.attendanceDate || templateData.dateKey)}`,
+    `Recipient: ${internName}`,
+    ...(templateData.internId ? [`Intern ID: ${cleanLine(templateData.internId)}`] : []),
+    ...(includeSessionDetails ? [
+      `Internship Domain: ${cleanLine(templateData.domain || templateData.internshipDomain)}`,
+      `Internship Group: ${cleanLine(templateData.groupName)}`,
+      `Session Number: ${cleanLine(templateData.sessionNumber || templateData.sessionLabel)}`,
+      `Session Date: ${cleanLine(templateData.sessionDate || templateData.attendanceDate || templateData.dateKey)}`,
+    ] : []),
     "",
     "My Query:",
     "Please describe your issue here.",

@@ -948,6 +948,7 @@ async function recordEmailEvent({
   internId,
   recipientEmail,
   recipientName,
+  badge = "",
   provider,
   channel = null,
   status,
@@ -958,6 +959,7 @@ async function recordEmailEvent({
     internId,
     recipientEmail: String(recipientEmail || "").toLowerCase(),
     recipientName: recipientName || "",
+    badge: String(badge || "").trim(),
     provider,
     ...(channel ? { channel } : {}),
     status,
@@ -988,6 +990,7 @@ async function markEmailSent(internId, provider, messageId, body = {}) {
       .toUpperCase(),
     email: normalizedEmail,
     domain: String(body.position || body.domain || "").trim(),
+    badge: String(body.badge || "").trim(),
     startDate: String(body.startDate || "").trim(),
     duration: String(body.duration || "").trim(),
     mode: String(body.mode || "").trim(),
@@ -1265,6 +1268,7 @@ function parseOfferRequest(req) {
   ).trim();
   const draftToken = String(body.draftToken || "").trim();
   const position = String(body.position || body.domain || "").trim();
+  const badge = String(body.badge || "").trim();
   const startDate = String(body.startDate || "").trim();
   const duration = String(body.duration || "").trim();
   const mode = String(body.mode || "").trim();
@@ -1308,6 +1312,7 @@ function parseOfferRequest(req) {
     fileName,
     draftToken,
     position,
+    badge,
     startDate,
     duration,
     mode,
@@ -1507,6 +1512,7 @@ async function sendOfferWithResend(body, res) {
           internId,
           recipientEmail,
           recipientName,
+          badge: body.badge,
           provider: channel === 2 ? "resend-channel-2" : "resend-channel-1",
           channel,
           status: "failed",
@@ -1534,6 +1540,7 @@ async function sendOfferWithResend(body, res) {
       internId,
       recipientEmail,
       recipientName,
+      badge: body.badge,
       provider: channel === 2 ? "resend-channel-2" : "resend-channel-1",
       channel,
       eventId: body.emailEventId,
@@ -1561,6 +1568,7 @@ async function sendOfferWithResend(body, res) {
         internId,
         recipientEmail,
         recipientName,
+        badge: body.badge,
         provider: channel === 2 ? "resend-channel-2" : "resend-channel-1",
         channel,
         status: "failed",
@@ -1662,6 +1670,7 @@ async function sendOfferWithBrevo(body, res) {
           internId,
           recipientEmail,
           recipientName,
+          badge: body.badge,
           provider: "brevo",
           status: "failed",
           errorMessage: message,
@@ -1686,6 +1695,7 @@ async function sendOfferWithBrevo(body, res) {
       internId,
       recipientEmail,
       recipientName,
+      badge: body.badge,
       provider: "brevo",
       status: "sent",
       messageId,
@@ -1711,6 +1721,7 @@ async function sendOfferWithBrevo(body, res) {
         internId,
         recipientEmail,
         recipientName,
+        badge: body.badge,
         provider: "brevo",
         status: "failed",
         errorMessage: error.message,
@@ -1825,6 +1836,12 @@ async function sendOffer(req, res) {
             "Offer details are incomplete. Please generate the offer again.",
         });
       }
+      if (!/^\d{1,3}:\d{1,3}$/.test(String(body.badge || "").trim())) {
+        return sendJson(res, 400, {
+          message:
+            "A valid group reference badge is required (for example 4:36 or 10:15).",
+        });
+      }
       const group = await getOrCreateWhatsAppGroup(body.whatsappLink);
       const locked = await offerIdReservationsCollection.updateOne(
         { _id: reservation._id, status: { $ne: "sending" } },
@@ -1917,6 +1934,7 @@ async function resendExistingOffer(req, res) {
       internId,
       recipientEmail: intern.email,
       recipientName: intern.name,
+      badge: String(intern.badge || "").trim(),
       subject: String(
         req.body?.subject || "Your VELoop Rewards internship offer letter",
       ),
@@ -2230,6 +2248,7 @@ router.get("/interns", requireAdmin, async (req, res) => {
           internId: 1,
           name: 1,
           email: 1,
+          badge: 1,
           domain: 1,
           startDate: 1,
           duration: 1,
@@ -3115,6 +3134,7 @@ router.post("/interns/verify", async (req, res) => {
         .trim()
         .toLowerCase(),
       domain: intern.domain || intern.position || null,
+      badge: String(intern.badge || "").trim(),
       startDate: intern.startDate || null,
       issueDate: intern.issueDate || null,
       duration: intern.duration ?? null,
@@ -3229,6 +3249,7 @@ async function getSentOfferByInternId(rawInternId) {
       .trim()
       .toLowerCase(),
     domain: record.domain || record.position || null,
+    badge: String(record.badge || "").trim(),
     startDate: record.startDate || null,
     issueDate: record.issueDate || null,
     duration: record.duration ?? null,
@@ -3239,6 +3260,79 @@ async function getSentOfferByInternId(rawInternId) {
     offerSentAt: record.offerSentAt || null,
     groupSequenceNumber: record.groupSequenceNumber || null,
   };
+}
+
+async function getSentOffersByEmails(rawEmails) {
+  if (!internsCollection) {
+    throw new Error("Offer Letter database is not connected.");
+  }
+
+  const emails = [...new Set((Array.isArray(rawEmails) ? rawEmails : [rawEmails])
+    .map((value) => String(value || "").trim().toLowerCase())
+    .filter((value) => /^\S+@\S+\.\S+$/.test(value)))];
+  if (!emails.length) return [];
+
+  const records = await internsCollection
+    .find(
+      {
+        email: { $in: emails },
+        offerSent: true,
+        $or: [{ offerStatus: "sent" }, { offerStatus: { $exists: false } }],
+      },
+      {
+        collation: { locale: "en", strength: 2 },
+        projection: {
+          internId: 1, name: 1, email: 1, domain: 1, position: 1, badge: 1,
+          startDate: 1, issueDate: 1, duration: 1, mode: 1, stipend: 1,
+          groupSequenceNumber: 1, offerSentAt: 1, offerStatus: 1,
+        },
+      },
+    )
+    .toArray();
+
+  const grouped = new Map();
+  for (const record of records) {
+    const key = String(record.email || "").trim().toLowerCase();
+    const current = grouped.get(key) || [];
+    current.push(record);
+    grouped.set(key, current);
+  }
+
+  return emails.map((email) => {
+    const matches = grouped.get(email) || [];
+    if (matches.length > 1) {
+      return { email, error: "Multiple sent offer records match this email address." };
+    }
+    if (!matches.length) return { email, offer: null };
+
+    const record = matches[0];
+    return {
+      email,
+      offer: {
+        internId: String(record.internId || "").trim(),
+        name: String(record.name || "").trim(),
+        email: String(record.email || email).trim().toLowerCase(),
+        domain: record.domain || record.position || null,
+        badge: String(record.badge || "").trim(),
+        startDate: record.startDate || null,
+        issueDate: record.issueDate || null,
+        duration: record.duration ?? null,
+        mode: record.mode || null,
+        stipend: record.stipend ?? null,
+        groupSequenceNumber: record.groupSequenceNumber || null,
+        offerSent: true,
+        offerStatus: record.offerStatus || "sent",
+        offerSentAt: record.offerSentAt || null,
+      },
+    };
+  });
+}
+
+async function getSentOfferByEmail(rawEmail) {
+  const result = await getSentOffersByEmails([rawEmail]);
+  if (!result.length) return null;
+  if (result[0].error) throw new Error(result[0].error);
+  return result[0].offer;
 }
 
 async function closeOfferMongoDB() {
@@ -3254,5 +3348,7 @@ module.exports = {
   connectOfferMongoDB,
   closeOfferMongoDB,
   getSentOfferByInternId,
+  getSentOfferByEmail,
+  getSentOffersByEmails,
   setOfferSentHook,
 };

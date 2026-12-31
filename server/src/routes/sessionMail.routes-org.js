@@ -1,6 +1,7 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
+import { randomUUID } from "node:crypto";
 
 import User from "../models/User.js";
 import { requireAuth } from "../middleware/auth.js";
@@ -38,6 +39,11 @@ import {
 } from "../services/sessionMail/tests/testMail.service.js";
 
 import { ensureCompletionTemplate } from "../services/sessionMail/groupCompletion.service.js";
+import { ensureProjectMailTemplates } from "../services/projectAssigner.service.js";
+import { getSentOffersByEmails } from "../modules/offerLetter/index.js";
+import { enqueueSessionMail } from "../services/sessionMail/queue.service.js";
+import { ensureCustomMailTemplates } from "../services/sessionMail/customMailTemplates.service.js";
+import { findActivePermission } from "../middleware/sessionMailAccess.js";
 
 const router = Router();
 let workerTemplatesInitialized = false;
@@ -176,7 +182,6 @@ router.get(
 // POST /api/session-mails/tests/preview
 router.post(
   "/tests/preview",
-  requireSessionMailCEO,
   asyncHandler(async (req, res) => {
     const templateKey = String(req.body?.templateKey || "").trim();
 
@@ -1051,6 +1056,7 @@ router.get(
       query.$or = [
         { recipientEmail: regex },
         { recipientName: regex },
+        { recipientBadge: regex },
         { eventType: regex },
         { templateKey: regex },
         { providerMessageId: regex },
@@ -1087,6 +1093,7 @@ router.get(
               "internId",
               "recipientEmail",
               "recipientName",
+              "recipientBadge",
               "status",
               "attempts",
               "availableAt",
@@ -1143,6 +1150,7 @@ router.get(
         internId: item.internId ? String(item.internId) : null,
         recipientEmail: item.recipientEmail,
         recipientName: item.recipientName || "",
+        recipientBadge: item.recipientBadge || "",
         status: item.status,
         attempts: Number(item.attempts || 0),
         availableAt: item.availableAt || null,
@@ -1575,6 +1583,7 @@ router.get(
 
     // const templates = await ensureSessionMailTemplates(EmailTemplate);
     const templates = await ensureSessionMailTemplates(EmailTemplate);
+    await ensureProjectMailTemplates();
 
     // Include the separate group-completion template in the editable library.
     const completionTemplate = await ensureCompletionTemplate();
@@ -1625,8 +1634,6 @@ router.get(
 
 router.patch(
   "/templates/:templateKey",
-  requireSessionMailPermission("edit_templates"),
-
   asyncHandler(async (req, res) => {
     const { EmailTemplate } = getSessionMailModels();
 
@@ -1650,6 +1657,20 @@ router.patch(
         code: "EMAIL_TEMPLATE_NOT_FOUND",
         message: "The requested email template was not found.",
       });
+    }
+
+    const isProjectTemplate = ["project_assignment", "project_resend", "project_reminder"].includes(template.category);
+    const requiredPermission = isProjectTemplate ? "edit_project_templates" : "edit_templates";
+    if (!isSessionMailCEO(req.user)) {
+      const grant = await findActivePermission({ userId: req.user._id, permissionType: requiredPermission });
+      if (!grant) {
+        return res.status(403).json({
+          success: false,
+          code: "SESSION_MAIL_PERMISSION_REQUIRED",
+          message: `You need active ${requiredPermission.replaceAll("_", " ")} permission to edit this template.`,
+          details: { permissionType: requiredPermission },
+        });
+      }
     }
 
     const { values, changedFields } = validateTemplatePatch(req.body || {});
@@ -1690,6 +1711,78 @@ router.patch(
         updatedAt: template.updatedAt || null,
       },
     });
+  }),
+);
+
+/* =========================================================
+   CREATE A PROJECT MAIL TEMPLATE
+   CEO or active 120-minute edit_project_templates grant
+========================================================= */
+router.post(
+  "/templates/project",
+  asyncHandler(async (req, res) => {
+    const { EmailTemplate } = getSessionMailModels();
+    if (!isSessionMailCEO(req.user)) {
+      const grant = await findActivePermission({ userId: req.user._id, permissionType: "edit_project_templates" });
+      if (!grant) return res.status(403).json({ success: false, code: "SESSION_MAIL_PERMISSION_REQUIRED", message: "You need active edit_project_templates permission to create project mail templates." });
+    }
+    const category = String(req.body?.category || "").trim();
+    if (!["project_assignment", "project_resend", "project_reminder"].includes(category)) {
+      return res.status(400).json({ success: false, message: "Choose a valid project email category." });
+    }
+    const displayName = String(req.body?.displayName || "").trim();
+    const subject = String(req.body?.subject || "").trim();
+    const templateKey = String(req.body?.templateKey || `${category}_custom_${Date.now()}`).trim().toLowerCase();
+    if (!/^[a-z0-9_]{3,100}$/.test(templateKey) || displayName.length < 3 || displayName.length > 120 || !subject || subject.length > 180) {
+      return res.status(400).json({ success: false, message: "Enter a valid template key, display name and subject." });
+    }
+    const fields = req.body?.fields && typeof req.body.fields === "object" ? req.body.fields : {};
+    const design = req.body?.design && typeof req.body.design === "object" ? req.body.design : {};
+    const normalizeColor = (value, fallback) => /^#[0-9a-fA-F]{6}$/.test(String(value || "")) ? String(value) : fallback;
+    const selectedFont = String(design.fontFamily || "Nunito").trim();
+    const allowedProjectFonts = ["Nunito", "Poppins", "Arial"];
+    if (!allowedProjectFonts.includes(selectedFont)) {
+      return res.status(400).json({ success: false, message: "Choose Nunito, Poppins or Arial for the project email font." });
+    }
+    const template = {
+      templateKey,
+      category,
+      displayName,
+      subject,
+      fields: {
+        eyebrow: String(fields.eyebrow || "VELOOP REWARDS · PROJECT OPERATIONS"),
+        heading: String(fields.heading || "Your project assignment is ready"),
+        subheading: String(fields.subheading || "Review the project brief and deadline."),
+        paragraph: String(fields.paragraph || "Your project details are included below."),
+        secondaryParagraph: String(fields.secondaryParagraph || "Contact the VELoop Rewards team if you need assistance."),
+        ctaLabel: String(fields.ctaLabel || "Open Project Brief"),
+        ctaUrl: String(fields.ctaUrl || "{{projectLink}}").slice(0, 500),
+        footer: String(fields.footer || "VELoop Rewards · Internship Operations"),
+      },
+      design: {
+        layout: "project",
+        accentColor: normalizeColor(design.accentColor, "#176847"),
+        backgroundColor: normalizeColor(design.backgroundColor, "#f3f8f4"),
+        surfaceColor: normalizeColor(design.surfaceColor, "#ffffff"),
+        buttonColor: normalizeColor(design.buttonColor, "#176847"),
+        buttonTextColor: normalizeColor(design.buttonTextColor, "#ffffff"),
+        fontFamily: selectedFont,
+      },
+      isActive: true,
+      updatedBy: req.user._id,
+    };
+    try {
+      const created = await EmailTemplate.create(template);
+      await writeAudit(req, "PROJECT_MAIL_TEMPLATE_CREATED", "EmailTemplate", templateKey, { category, displayName });
+      return res.status(201).json({ success: true, template: {
+        id: String(created._id), templateKey: created.templateKey, category: created.category,
+        displayName: created.displayName, subject: created.subject, fields: created.fields,
+        design: created.design, isActive: created.isActive, updatedAt: created.updatedAt,
+      }, message: "Project email template created." });
+    } catch (error) {
+      if (error?.code === 11000) return res.status(409).json({ success: false, message: "That template key already exists." });
+      throw error;
+    }
   }),
 );
 
@@ -1758,6 +1851,10 @@ router.post(
       edit_api: 60,
       add_api: 180,
       edit_templates: 60,
+      add_project: 120,
+      edit_project: 120,
+      assign_project: 120,
+      edit_project_templates: 120,
     };
 
     if (!mongoose.isValidObjectId(userId)) {
@@ -1817,7 +1914,7 @@ router.post(
     // Add API permission is always global.
     // API-specific scope only applies to viewing and editing.
     if (
-      ["add_api", "edit_templates"].includes(permissionType) &&
+      ["add_api", "edit_templates", "add_project", "edit_project", "assign_project", "edit_project_templates"].includes(permissionType) &&
       normalizedApiNumbers.length > 0
     ) {
       return res.status(400).json({
@@ -1996,7 +2093,7 @@ router.delete(
 
     if (
       !mongoose.isValidObjectId(userId) ||
-      !["view_api", "add_api", "edit_api", "edit_templates"].includes(
+      !["view_api", "add_api", "edit_api", "edit_templates", "add_project", "edit_project", "assign_project", "edit_project_templates"].includes(
         permissionType,
       )
     ) {
@@ -2088,5 +2185,396 @@ router.delete(
     });
   }),
 );
+
+
+/* =========================================================
+   CUSTOM MAILS — AUTHORING, QUEUEING, SEQUENTIAL REMINDERS
+   All custom records live in SESSION_MONGODB_URI.
+========================================================= */
+
+const CUSTOM_MAIL_CATEGORIES = ["custom", "custom_resend"];
+const CUSTOM_MAIL_EMAIL_RE = /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/;
+
+function customMailText(value, maxLength = 3000) {
+  return String(value ?? "").trim().slice(0, maxLength);
+}
+
+function normalizeCustomMailEmails(values) {
+  const source = Array.isArray(values) ? values : [values];
+  const emails = [];
+  for (const item of source) {
+    const raw = typeof item === "string" ? item : item?.email;
+    for (const token of String(raw || "").split(/[\s,;]+/)) {
+      const email = cleanEmail(token);
+      if (!email) continue;
+      if (!CUSTOM_MAIL_EMAIL_RE.test(email) || email.length > 254) {
+        throw createHttpError(`Invalid recipient email address: ${token}`, 400, "INVALID_RECIPIENT_EMAIL");
+      }
+      if (!emails.includes(email)) emails.push(email);
+    }
+  }
+  if (!emails.length) throw createHttpError("Add at least one recipient email address.", 400, "RECIPIENTS_REQUIRED");
+  if (emails.length > 500) throw createHttpError("A single campaign can contain up to 500 unique recipients.", 400, "RECIPIENT_LIMIT_EXCEEDED");
+  return emails;
+}
+
+function normalizeCustomMailFields(input = {}) {
+  const paragraphs = Array.isArray(input.paragraphs)
+    ? input.paragraphs
+    : [input.paragraph, input.secondaryParagraph].filter(Boolean);
+  if (paragraphs.length > 25) {
+    throw createHttpError("A custom email can contain up to 25 paragraphs.", 400, "TOO_MANY_PARAGRAPHS");
+  }
+  const fields = {
+    eyebrow: customMailText(input.eyebrow, 180),
+    heading: customMailText(input.heading, 240),
+    subheading: customMailText(input.subheading, 500),
+    paragraphs: paragraphs.map((item) => customMailText(item, 5000)).filter(Boolean),
+    ctaLabel: customMailText(input.ctaLabel, 100),
+    ctaUrl: customMailText(input.ctaUrl, 1000),
+    footer: customMailText(input.footer, 1000),
+  };
+  if (fields.ctaUrl) {
+    let parsed;
+    try { parsed = new URL(fields.ctaUrl); } catch { throw createHttpError("CTA link must be a valid HTTP or HTTPS URL.", 400, "INVALID_CTA_URL"); }
+    if (!["http:", "https:"].includes(parsed.protocol)) throw createHttpError("CTA link must use HTTP or HTTPS.", 400, "INVALID_CTA_URL");
+  }
+  return fields;
+}
+
+function customMailTemplateResponse(template) {
+  return {
+    id: String(template._id),
+    templateKey: template.templateKey,
+    category: template.category,
+    displayName: template.displayName,
+    subject: template.subject,
+    fields: template.fields || {},
+    design: template.design || {},
+    isActive: Boolean(template.isActive),
+    createdAt: template.createdAt || null,
+    updatedAt: template.updatedAt || null,
+  };
+}
+
+function buildCustomMailRecipient(email, offer) {
+  if (!offer) {
+    return {
+      email, found: false, name: "Applicant", internId: "", domain: "",
+      groupName: "", badge: "",
+    };
+  }
+  return {
+    email, found: true, name: offer.name || "Applicant",
+    internId: offer.internId || "", domain: offer.domain || "",
+    groupName: offer.groupName || "", badge: offer.badge || "",
+    startDate: offer.startDate || "", duration: offer.duration || "",
+    mode: offer.mode || "", stipend: offer.stipend || "",
+  };
+}
+
+async function lookupCustomMailRecipients(emails) {
+  const matches = await getSentOffersByEmails(emails);
+  const byEmail = new Map(matches.map((item) => [item.email, item]));
+  return emails.map((email) => {
+    const match = byEmail.get(email);
+    if (match?.error) throw createHttpError(match.error, 409, "OFFER_EMAIL_AMBIGUOUS");
+    return buildCustomMailRecipient(email, match?.offer || null);
+  });
+}
+
+// GET /api/session-mails/custom-mails/templates?category=custom|custom_resend
+router.get(
+  "/custom-mails/templates",
+  asyncHandler(async (req, res) => {
+    await ensureCustomMailTemplates();
+    const { EmailTemplate } = getSessionMailModels();
+    const category = String(req.query.category || "all");
+    const filter = CUSTOM_MAIL_CATEGORIES.includes(category)
+      ? { category }
+      : { category: { $in: CUSTOM_MAIL_CATEGORIES } };
+    const templates = await EmailTemplate.find(filter).sort({ templateKey: 1 }).lean();
+    res.set("Cache-Control", "no-store");
+    res.json({ success: true, templates: templates.map(customMailTemplateResponse) });
+  }),
+);
+
+// POST /api/session-mails/custom-mails/lookup — look up names in Offer Letter DB.
+router.post(
+  "/custom-mails/lookup",
+  asyncHandler(async (req, res) => {
+    const emails = normalizeCustomMailEmails(req.body?.emails || []);
+    if (emails.length > 100) throw createHttpError("Verify up to 100 recipients at a time.", 400, "LOOKUP_LIMIT_EXCEEDED");
+    const recipients = await lookupCustomMailRecipients(emails);
+    res.set("Cache-Control", "no-store");
+    res.json({ success: true, recipients });
+  }),
+);
+
+async function requireCustomTemplateEditAccess(req, res) {
+  if (isSessionMailCEO(req.user)) return true;
+  const grant = await findActivePermission({ userId: req.user._id, permissionType: "edit_templates" });
+  if (grant) return true;
+  res.status(403).json({
+    success: false,
+    code: "SESSION_MAIL_PERMISSION_REQUIRED",
+    message: "You need active edit_templates permission to manage custom mail templates.",
+  });
+  return false;
+}
+
+// POST /api/session-mails/custom-mails/templates — create custom or resend content.
+router.post(
+  "/custom-mails/templates",
+  asyncHandler(async (req, res) => {
+    if (!(await requireCustomTemplateEditAccess(req, res))) return;
+    const { EmailTemplate } = getSessionMailModels();
+    const category = String(req.body?.category || "custom").trim();
+    if (!CUSTOM_MAIL_CATEGORIES.includes(category)) throw createHttpError("Choose Custom Mails or Resend Custom Mails.", 400, "INVALID_CUSTOM_TEMPLATE_CATEGORY");
+    const displayName = customMailText(req.body?.displayName, 120);
+    const subject = customMailText(req.body?.subject, 180);
+    const fields = normalizeCustomMailFields(req.body?.fields || {});
+    const templateKey = customMailText(req.body?.templateKey || `${category}_${Date.now()}`, 100).toLowerCase().replace(/[^a-z0-9_]/g, "_");
+    if (!/^[a-z0-9_]{3,100}$/.test(templateKey) || displayName.length < 3 || !subject) {
+      throw createHttpError("Enter a valid template name, key and email subject.", 400, "INVALID_CUSTOM_TEMPLATE");
+    }
+    if (!fields.heading && !fields.paragraphs.length) throw createHttpError("Add an email heading or at least one paragraph.", 400, "CUSTOM_CONTENT_REQUIRED");
+    const color = (value, fallback) => /^#[0-9a-fA-F]{6}$/.test(String(value || "")) ? String(value) : fallback;
+    const fontFamily = ["Nunito", "Poppins", "Arial"].includes(req.body?.design?.fontFamily) ? req.body.design.fontFamily : "Nunito";
+    try {
+      const template = await EmailTemplate.create({
+        templateKey,
+        category,
+        displayName,
+        subject,
+        fields,
+        design: {
+          layout: "custom",
+          accentColor: color(req.body?.design?.accentColor, "#176847"),
+          backgroundColor: color(req.body?.design?.backgroundColor, "#f3f8f4"),
+          surfaceColor: color(req.body?.design?.surfaceColor, "#ffffff"),
+          buttonColor: color(req.body?.design?.buttonColor, "#176847"),
+          buttonTextColor: color(req.body?.design?.buttonTextColor, "#ffffff"),
+          fontFamily,
+        },
+        isActive: req.body?.isActive !== false,
+        updatedBy: req.user?._id || null,
+      });
+      await writeAudit(req, "CUSTOM_MAIL_TEMPLATE_CREATED", "EmailTemplate", templateKey, { category, displayName });
+      return res.status(201).json({ success: true, template: customMailTemplateResponse(template), message: "Custom email template created." });
+    } catch (error) {
+      if (error?.code === 11000) throw createHttpError("That template key already exists.", 409, "TEMPLATE_KEY_EXISTS");
+      throw error;
+    }
+  }),
+);
+
+// PATCH /api/session-mails/custom-mails/templates/:templateKey
+router.patch(
+  "/custom-mails/templates/:templateKey",
+  asyncHandler(async (req, res) => {
+    if (!(await requireCustomTemplateEditAccess(req, res))) return;
+    const { EmailTemplate } = getSessionMailModels();
+    const templateKey = String(req.params.templateKey || "").trim();
+    const template = await EmailTemplate.findOne({ templateKey, category: { $in: CUSTOM_MAIL_CATEGORIES } });
+    if (!template) throw createHttpError("Custom email template was not found.", 404, "CUSTOM_TEMPLATE_NOT_FOUND");
+    if (req.body?.displayName !== undefined) template.displayName = customMailText(req.body.displayName, 120);
+    if (req.body?.subject !== undefined) template.subject = customMailText(req.body.subject, 180);
+    if (req.body?.fields !== undefined) template.fields = normalizeCustomMailFields(req.body.fields);
+    if (req.body?.isActive !== undefined) template.isActive = Boolean(req.body.isActive);
+    if (req.body?.design && typeof req.body.design === "object") {
+      const color = (value, fallback) => /^#[0-9a-fA-F]{6}$/.test(String(value || "")) ? String(value) : fallback;
+      template.design = {
+        ...(template.design?.toObject?.() || template.design || {}),
+        accentColor: color(req.body.design.accentColor, template.design?.accentColor || "#176847"),
+        backgroundColor: color(req.body.design.backgroundColor, template.design?.backgroundColor || "#f3f8f4"),
+        surfaceColor: color(req.body.design.surfaceColor, template.design?.surfaceColor || "#ffffff"),
+        buttonColor: color(req.body.design.buttonColor, template.design?.buttonColor || "#176847"),
+        buttonTextColor: color(req.body.design.buttonTextColor, template.design?.buttonTextColor || "#ffffff"),
+        fontFamily: ["Nunito", "Poppins", "Arial"].includes(req.body.design.fontFamily) ? req.body.design.fontFamily : (template.design?.fontFamily || "Nunito"),
+      };
+    }
+    if (!template.displayName || !template.subject) throw createHttpError("Template name and subject are required.", 400, "CUSTOM_TEMPLATE_REQUIRED_FIELDS");
+    template.updatedBy = req.user?._id || null;
+    await template.save();
+    await writeAudit(req, "CUSTOM_MAIL_TEMPLATE_UPDATED", "EmailTemplate", templateKey, { category: template.category });
+    res.set("Cache-Control", "no-store");
+    res.json({ success: true, template: customMailTemplateResponse(template), message: "Custom email template updated." });
+  }),
+);
+
+// POST /api/session-mails/custom-mails/send — every recipient gets an individual queue row.
+router.post(
+  "/custom-mails/send",
+  asyncHandler(async (req, res) => {
+    await ensureCustomMailTemplates();
+    const { EmailTemplate } = getSessionMailModels();
+    const recipients = normalizeCustomMailEmails(req.body?.recipients || req.body?.emails || []);
+    const templateKey = String(req.body?.templateKey || "").trim();
+    const template = await EmailTemplate.findOne({ templateKey, category: "custom", isActive: true }).lean();
+    if (!template) throw createHttpError("Select an active Custom Mail template before sending.", 400, "CUSTOM_TEMPLATE_REQUIRED");
+    const subject = customMailText(req.body?.subject || template.subject, 180);
+    if (!subject) throw createHttpError("Email subject is required.", 400, "CUSTOM_SUBJECT_REQUIRED");
+    const fields = normalizeCustomMailFields(req.body?.fields || template.fields || {});
+    const senderName = customMailText(req.body?.senderName || process.env.SESSION_MAIL_SENDER_NAME || "VELoop Rewards", 80);
+    const resendTemplates = await EmailTemplate.find({ category: "custom_resend", isActive: true }).sort({ templateKey: 1 }).lean();
+    if (!resendTemplates.length) throw createHttpError("Create at least one active Resend Custom Mail template before sending. A reminder is required for every recipient.", 409, "RESEND_TEMPLATE_REQUIRED");
+    const campaignId = randomUUID();
+    const lookupResults = await lookupCustomMailRecipients(recipients);
+    let queued = 0;
+    let alreadyQueued = 0;
+    const errors = [];
+    for (let index = 0; index < lookupResults.length; index += 1) {
+      const recipient = lookupResults[index];
+      const reminderTemplate = resendTemplates[index % resendTemplates.length];
+      try {
+        const result = await enqueueSessionMail({
+          dedupeKey: `custom-mail:${campaignId}:${recipient.email}`,
+          eventType: "custom_mail",
+          templateKey,
+          campaignId,
+          internId: null,
+          recipientEmail: recipient.email,
+          recipientName: recipient.name || "Applicant",
+          recipientBadge: recipient.badge || "",
+          source: "admin",
+          templateData: {
+            campaignId,
+            internName: recipient.name || "Applicant",
+            internId: recipient.internId || "",
+            domain: recipient.domain || "",
+            groupName: recipient.groupName || "",
+            badge: recipient.badge || "",
+            startDate: recipient.startDate || "",
+            duration: recipient.duration || "",
+            mode: recipient.mode || "",
+            stipend: recipient.stipend || "",
+            senderName,
+            customEmailSubject: subject,
+            customEmailFields: fields,
+            reminderTemplateKey: reminderTemplate.templateKey,
+            reminderTemplateName: reminderTemplate.displayName,
+            recipientMatchedOffer: recipient.found,
+            customTemplateSnapshot: {
+              templateKey: template.templateKey,
+              category: template.category,
+              displayName: template.displayName,
+              subject: template.subject,
+              fields: template.fields || {},
+              design: template.design || {},
+              isActive: true,
+            },
+            reminderTemplateSnapshot: {
+              templateKey: reminderTemplate.templateKey,
+              category: reminderTemplate.category,
+              displayName: reminderTemplate.displayName,
+              subject: reminderTemplate.subject,
+              fields: reminderTemplate.fields || {},
+              design: reminderTemplate.design || {},
+              isActive: true,
+            },
+          },
+        });
+        if (result.created) queued += 1;
+        else alreadyQueued += 1;
+      } catch (error) {
+        errors.push({ email: recipient.email, message: error?.message || "Could not queue recipient." });
+      }
+    }
+    await writeAudit(req, "CUSTOM_MAIL_CAMPAIGN_QUEUED", "MailQueue", campaignId, { campaignId, templateKey, totalRecipients: recipients.length, queued, alreadyQueued, failed: errors.length });
+    res.status(201).json({ success: errors.length === 0, message: `${queued} email(s) queued individually. Each successful delivery will schedule its own 90-minute reminder.`, campaignId, totalRecipients: recipients.length, queued, alreadyQueued, failed: errors.length, errors, recipients: lookupResults.map(({ email, name, found, domain, internId }) => ({ email, name, found, domain, internId })) });
+  }),
+);
+
+// POST /api/session-mails/custom-mails/test — queue one test email without a reminder.
+router.post(
+  "/custom-mails/test",
+  asyncHandler(async (req, res) => {
+    await ensureCustomMailTemplates();
+    const { EmailTemplate } = getSessionMailModels();
+    const email = validateEmail(req.body?.email, "Test recipient email");
+    const templateKey = String(req.body?.templateKey || "").trim();
+    const template = await EmailTemplate.findOne({ templateKey, category: "custom", isActive: true }).lean();
+    if (!template) throw createHttpError("Select an active Custom Mail template.", 400, "CUSTOM_TEMPLATE_REQUIRED");
+    const fields = normalizeCustomMailFields(req.body?.fields || template.fields || {});
+    const subject = customMailText(req.body?.subject || template.subject, 180);
+    const senderName = customMailText(req.body?.senderName || process.env.SESSION_MAIL_SENDER_NAME || "VELoop Rewards", 80);
+    const campaignId = `test-${randomUUID()}`;
+    const result = await enqueueSessionMail({
+      dedupeKey: `custom-mail-test:${campaignId}:${email}`,
+      eventType: "custom_mail_test",
+      templateKey,
+      campaignId,
+      recipientEmail: email,
+      recipientName: "Test Recipient",
+      source: "test",
+      templateData: {
+        campaignId, internName: "Test Recipient", senderName,
+        customEmailSubject: subject, customEmailFields: fields, testMode: true,
+        recipientMatchedOffer: false,
+        customTemplateSnapshot: {
+          templateKey: template.templateKey,
+          category: template.category,
+          displayName: template.displayName,
+          subject: template.subject,
+          fields: template.fields || {},
+          design: template.design || {},
+          isActive: true,
+        },
+      },
+    });
+    await writeAudit(req, "CUSTOM_MAIL_TEST_QUEUED", "MailQueue", String(result.queueItem?._id || ""), { campaignId, templateKey, recipientEmail: email });
+    res.status(201).json({ success: true, message: "Test email added to the session mail queue.", queueId: String(result.queueItem?._id || ""), campaignId });
+  }),
+);
+
+// GET /api/session-mails/custom-mails/recipients — delivery/queue history.
+router.get(
+  "/custom-mails/recipients",
+  asyncHandler(async (req, res) => {
+    const { MailQueue } = getSessionMailModels();
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(10, Number.parseInt(req.query.limit, 10) || 20));
+    const search = String(req.query.search || "").trim();
+    const status = String(req.query.status || "all");
+    const filter = { eventType: { $in: ["custom_mail", "custom_mail_reminder", "custom_mail_test"] } };
+    if (["queued", "sending", "sent", "failed"].includes(status)) filter.status = status;
+    if (search) {
+      const regex = new RegExp(escapeRegex(search), "i");
+      filter.$or = [
+        { recipientName: regex }, { recipientEmail: regex },
+        { "templateData.internId": regex }, { "templateData.domain": regex },
+        { templateKey: regex }, { campaignId: regex },
+      ];
+    }
+    const [items, total, counts] = await Promise.all([
+      MailQueue.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+      MailQueue.countDocuments(filter),
+      MailQueue.aggregate([
+        { $match: { eventType: { $in: ["custom_mail", "custom_mail_reminder", "custom_mail_test"] } } },
+        { $group: { _id: "$status", count: { $sum: 1 } } },
+      ]),
+    ]);
+    const summary = Object.fromEntries(counts.map((item) => [item._id, item.count]));
+    res.set("Cache-Control", "no-store");
+    res.json({
+      success: true, page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)),
+      summary: { queued: summary.queued || 0, sending: summary.sending || 0, sent: summary.sent || 0, failed: summary.failed || 0 },
+      recipients: items.map((item) => ({
+        id: String(item._id), campaignId: item.campaignId || item.templateData?.campaignId || "",
+        name: item.recipientName || "Applicant", email: item.recipientEmail,
+        internId: item.templateData?.internId || "", domain: item.templateData?.domain || "",
+        templateKey: item.templateKey, eventType: item.eventType, status: item.status,
+        reminderTemplateKey: item.templateData?.reminderTemplateKey || (item.eventType === "custom_mail_reminder" ? item.templateKey : ""),
+        reminderTemplateName: item.templateData?.reminderTemplateName || "",
+        recipientMatchedOffer: item.templateData?.recipientMatchedOffer === true,
+        createdAt: item.createdAt || null, sentAt: item.sentAt || null,
+        availableAt: item.availableAt || null, lastError: item.lastError || "",
+        reminderQueueId: item.reminderQueueId || "", reminderScheduledAt: item.reminderScheduledAt || null,
+      })),
+    });
+  }),
+);
+
 
 export default router;

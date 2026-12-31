@@ -41,6 +41,7 @@ import walletRoutes from "./routes/wallet.routes.js";
 import promoRoutes from "./routes/promo.routes.js";
 import adminRoutes from "./routes/admin.routes.js";
 import notificationRoutes from "./routes/notification.routes.js";
+import projectRoutes from "./routes/project.routes.js";
 
 import {
   startMissedAttendanceTracker,
@@ -338,6 +339,10 @@ app.use("/api/promo-codes", promoRoutes);
 app.use("/api/admin", adminRoutes);
 
 app.use("/api/session-mails", sessionMailRoutes);
+
+// Project catalogue, assignments and project-specific templates live in SESSION_MONGODB_URI.
+app.use("/api/projects", projectRoutes);
+console.info("[Routes] Project Assigner mounted at /api/projects");
 
 app.use("/api/notifications", notificationRoutes);
 

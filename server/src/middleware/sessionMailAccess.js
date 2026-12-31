@@ -51,7 +51,7 @@ export function requireSessionMailCEO(req, res, next) {
  * When apiNumber is omitted:
  * - Only an all-API grant is accepted.
  *
- * Global permissions such as edit_templates use the
+ * Global permissions such as edit_templates and project permissions use the
  * second behaviour.
  */
 export async function findActivePermission({

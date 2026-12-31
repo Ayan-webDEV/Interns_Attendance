@@ -53,22 +53,6 @@ function createError(message, status = 400, code = "TEST_MAIL_ERROR") {
   return error;
 }
 
-function getScenario(templateKey) {
-  const scenario = SCENARIOS.find(
-    (item) => item.templateKey === String(templateKey || "").trim(),
-  );
-
-  if (!scenario) {
-    throw createError(
-      "Unknown test template. Select one of the ten supported scenarios.",
-      400,
-      "UNKNOWN_TEST_SCENARIO",
-    );
-  }
-
-  return scenario;
-}
-
 function getTestRecipient() {
   const email = String(process.env.SESSION_MAIL_TEST_RECIPIENT || "")
     .trim()
@@ -497,49 +481,111 @@ function buildScenarioData(scenario, recipient) {
   };
 }
 
+function buildProjectTestData(recipient) {
+  const now = new Date();
+  const assignedDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 12));
+  const deadline = new Date(assignedDate);
+  deadline.setUTCDate(deadline.getUTCDate() + 14);
+  if (deadline.getUTCDay() === 0) deadline.setUTCDate(deadline.getUTCDate() + 1);
+  const format = (value) => TEST_DATE_FORMATTER.format(value);
+
+  return {
+    internName: "Jordan Test Intern",
+    fullName: "Jordan Test Intern",
+    firstName: "Jordan",
+    internId: "VLR-TEST-0001",
+    internBadge: "4:36",
+    recipientEmail: recipient,
+    internEmail: recipient,
+    domain: "Frontend Development",
+    projectDomain: "Frontend Development",
+    groupName: "VELoop Test Group",
+    groupCode: "TEST-04",
+    attendancePercentage: "92%",
+    projectTitle: "Responsive Rewards Dashboard",
+    projectId: "FEDI001",
+    projectDescription: "Build a responsive rewards dashboard with a clear information hierarchy, accessible navigation, reusable components and a polished mobile layout.",
+    projectLink: "https://example.com/project-brief",
+    duration: "14 days",
+    durationDays: 14,
+    assignedDate: format(assignedDate),
+    deadline: format(deadline),
+    termsPolicyUrl: "https://www.veloopconsultancy.com/policies#terms",
+    privacyPolicyUrl: "https://www.veloopconsultancy.com/policies#privacy",
+    certificationPolicyUrl: "https://www.veloopconsultancy.com/policies#certification",
+    stipendPolicyUrl: "https://www.veloopconsultancy.com/policies#stipend",
+    supportEmail: process.env.SESSION_MAIL_SUPPORT_EMAIL || "velooprewardsofficial@gmail.com",
+    testMode: true,
+    testLabel: "TEST EMAIL — NOT AN OFFICIAL PROJECT ASSIGNMENT",
+  };
+}
+
 /* =========================================================
    GET READY TEMPLATE
 
-   Loads the appropriate template and validates its status.
+   Supports the fixed attendance scenarios and every active or
+   inactive project template saved in the Session Mail database.
 ========================================================= */
 
-async function getReadyTemplate(templateKey) {
+async function getReadyTemplate(templateKey, { allowInactive = false } = {}) {
   if (templateKey === "internship_completed") {
     await ensureCompletionTemplate();
   }
 
-  const scenario = getScenario(templateKey);
-
   const { EmailTemplate } = getSessionMailModels();
+  const key = String(templateKey || "").trim();
+  let scenario = SCENARIOS.find((item) => item.templateKey === key) || null;
+  let template = null;
 
-  const templates = await ensureSessionMailTemplates(EmailTemplate);
-
-  const template =
-    templates.find((item) => item.templateKey === scenario.templateKey) ||
-    (await EmailTemplate.findOne({
-      templateKey: scenario.templateKey,
-    }).lean());
+  if (scenario) {
+    const templates = await ensureSessionMailTemplates(EmailTemplate);
+    template = templates.find((item) => item.templateKey === key) ||
+      await EmailTemplate.findOne({ templateKey: key }).lean();
+  } else {
+    // Ensure the default project templates exist even when the Test Center is
+    // opened directly before the Project Assigner page has been visited.
+    const { ensureProjectMailTemplates } = await import("../projectAssigner.service.js");
+    await ensureProjectMailTemplates();
+    template = await EmailTemplate.findOne({ templateKey: key }).lean();
+    const projectCategories = new Set([
+      "project_assignment",
+      "project_resend",
+      "project_reminder",
+    ]);
+    if (!template || !projectCategories.has(template.category)) {
+      throw createError(
+        `Template "${key}" is not available in the Test Center.`,
+        404,
+        "TEST_TEMPLATE_NOT_FOUND",
+      );
+    }
+    scenario = {
+      templateKey: template.templateKey,
+      eventType: template.category,
+      category: template.category,
+      label: template.displayName || template.templateKey,
+      description: template.subject || "Project email template",
+      isProjectTemplate: true,
+    };
+  }
 
   if (!template) {
     throw createError(
-      `Template "${scenario.templateKey}" was not found.`,
+      `Template "${key}" was not found.`,
       404,
       "TEST_TEMPLATE_NOT_FOUND",
     );
   }
 
-  if (!template.isActive) {
+  if (!template.isActive && !allowInactive) {
     throw createError(
-      `Template "${scenario.templateKey}" is inactive. Activate it before sending a test.`,
+      `Template "${key}" is inactive. Activate it before sending a test.`,
       409,
       "TEST_TEMPLATE_INACTIVE",
     );
   }
 
-  return {
-    scenario,
-    template,
-  };
+  return { scenario, template };
 }
 
 /* =========================================================
@@ -549,50 +595,73 @@ async function getReadyTemplate(templateKey) {
 ========================================================= */
 
 export async function getSessionMailTestScenarioCatalog() {
-  const recipient = getTestRecipient();
+  // The catalogue and previews should remain available without a test inbox.
+  // Actual queue actions still call getTestRecipient() and fail closed.
+  let recipient = "";
+  try {
+    recipient = getTestRecipient();
+  } catch (error) {
+    if (error?.code !== "TEST_RECIPIENT_NOT_CONFIGURED") throw error;
+  }
 
   const { EmailTemplate, BrevoApi } = getSessionMailModels();
-
   const templates = await ensureSessionMailTemplates(EmailTemplate);
-
   const completionTemplate = await ensureCompletionTemplate();
 
-  const activeApiCount = await BrevoApi.countDocuments({
-    isActive: true,
-  });
+  // Seed the five defaults in each project category before exposing the
+  // dynamic project-template catalogue to the Test Center.
+  const { ensureProjectMailTemplates } = await import("../projectAssigner.service.js");
+  await ensureProjectMailTemplates();
 
-  const templateMap = new Map(
-    templates.map((item) => [item.templateKey, item]),
-  );
+  const [activeApiCount, projectTemplates] = await Promise.all([
+    BrevoApi.countDocuments({ isActive: true }),
+    EmailTemplate.find({
+      category: { $in: ["project_assignment", "project_resend", "project_reminder"] },
+    }).sort({ category: 1, createdAt: 1, templateKey: 1 }).lean(),
+  ]);
 
+  const templateMap = new Map(templates.map((item) => [item.templateKey, item]));
   templateMap.set(completionTemplate.templateKey, completionTemplate);
 
+  const attendanceScenarios = SCENARIOS.map((scenario) => {
+    const template = templateMap.get(scenario.templateKey);
+    return {
+      templateKey: scenario.templateKey,
+      eventType: scenario.eventType,
+      category: scenario.eventType,
+      label: scenario.label,
+      description: scenario.description,
+      templateExists: Boolean(template),
+      isActive: Boolean(template?.isActive),
+      subject: template?.subject || "",
+      isProjectTemplate: false,
+    };
+  });
+
+  const projectScenarios = projectTemplates.map((template) => ({
+    templateKey: template.templateKey,
+    eventType: template.category,
+    category: template.category,
+    label: template.displayName || template.templateKey,
+    description: template.subject || "Project email template",
+    templateExists: true,
+    isActive: Boolean(template.isActive),
+    subject: template.subject || "",
+    isProjectTemplate: true,
+  }));
+
   return {
-    testRecipientConfigured: true,
-
-    testRecipientMasked: maskEmail(recipient),
-
+    testRecipientConfigured: Boolean(recipient),
+    testRecipientMasked: recipient ? maskEmail(recipient) : "",
     activeApiCount,
-
-    scenarios: SCENARIOS.map((scenario) => {
-      const template = templateMap.get(scenario.templateKey);
-
-      return {
-        templateKey: scenario.templateKey,
-
-        eventType: scenario.eventType,
-
-        label: scenario.label,
-
-        description: scenario.description,
-
-        templateExists: Boolean(template),
-
-        isActive: Boolean(template?.isActive),
-
-        subject: template?.subject || "",
-      };
-    }),
+    scenarios: [...attendanceScenarios, ...projectScenarios],
+    counts: {
+      attendance: attendanceScenarios.length,
+      projectAssignment: projectScenarios.filter((item) => item.category === "project_assignment").length,
+      projectResend: projectScenarios.filter((item) => item.category === "project_resend").length,
+      projectReminder: projectScenarios.filter((item) => item.category === "project_reminder").length,
+      total: attendanceScenarios.length + projectScenarios.length,
+    },
   };
 }
 
@@ -603,11 +672,22 @@ export async function getSessionMailTestScenarioCatalog() {
 ========================================================= */
 
 export async function previewSessionMailTest(templateKey) {
-  const recipient = getTestRecipient();
+  // A preview never sends an email, so it must remain available to admins
+  // who can edit project templates even when the protected test inbox has
+  // not been configured yet. Actual test sends still require the real inbox.
+  let recipient;
+  try {
+    recipient = getTestRecipient();
+  } catch (error) {
+    if (error?.code !== "TEST_RECIPIENT_NOT_CONFIGURED") throw error;
+    recipient = "preview@example.com";
+  }
 
-  const { scenario, template } = await getReadyTemplate(templateKey);
+  const { scenario, template } = await getReadyTemplate(templateKey, { allowInactive: true });
 
-  const templateData = buildScenarioData(scenario, recipient);
+  const templateData = scenario.isProjectTemplate
+    ? buildProjectTestData(recipient)
+    : buildScenarioData(scenario, recipient);
 
   const rendered = renderSessionMail(template, templateData);
 
@@ -663,10 +743,12 @@ export async function enqueueSessionMailTest(templateKey) {
   const { scenario, template } = await getReadyTemplate(templateKey);
 
   /*
-   * Build the scenario-specific template data.
+   * Build data that matches the template category. Project templates need
+   * the complete project snapshot; attendance-only data omits those fields.
    */
-
-  const templateData = buildScenarioData(scenario, recipient);
+  const templateData = scenario.isProjectTemplate
+    ? buildProjectTestData(recipient)
+    : buildScenarioData(scenario, recipient);
 
   /*
    * Unique ID allows intentional repeated template tests.
@@ -681,6 +763,9 @@ export async function enqueueSessionMailTest(templateKey) {
   const result = await enqueueSessionMail({
     dedupeKey: `session-mail-test:${scenario.templateKey}:${testRunId}`,
 
+    // Test project events deliberately use a test_ prefix so they render
+    // with the project template but never synchronize a real assignment or
+    // schedule a four-hour reminder.
     eventType: `test_${scenario.eventType}`,
 
     templateKey: scenario.templateKey,
@@ -725,40 +810,45 @@ export async function enqueueSessionMailTest(templateKey) {
 ========================================================= */
 
 export async function enqueueAllSessionMailTests() {
+  // Fail once with a clear configuration error instead of returning one
+  // failed item per template when the protected test inbox is not configured.
+  getTestRecipient();
+  const catalog = await getSessionMailTestScenarioCatalog();
+  const readyScenarios = (catalog.scenarios || []).filter(
+    (scenario) => scenario.templateExists && scenario.isActive,
+  );
+  const skipped = (catalog.scenarios || []).filter(
+    (scenario) => !scenario.templateExists || !scenario.isActive,
+  );
   const results = [];
 
-  for (const scenario of SCENARIOS) {
+  for (const scenario of readyScenarios) {
     try {
       const result = await enqueueSessionMailTest(scenario.templateKey);
-
-      results.push({
-        success: true,
-
-        ...result,
-      });
+      results.push({ success: true, ...result });
     } catch (error) {
       results.push({
         success: false,
-
         templateKey: scenario.templateKey,
-
         label: scenario.label,
-
         code: error.code || "TEST_SEND_FAILED",
-
         message: error.message,
       });
     }
   }
 
   return {
-    total: results.length,
-
+    total: catalog.scenarios.length,
+    eligible: readyScenarios.length,
     queued: results.filter((item) => item.success).length,
-
     failed: results.filter((item) => !item.success).length,
-
+    skipped: skipped.length,
     results,
+    skippedTemplates: skipped.map((item) => ({
+      templateKey: item.templateKey,
+      label: item.label,
+      reason: !item.templateExists ? "Template missing" : "Template inactive",
+    })),
   };
 }
 

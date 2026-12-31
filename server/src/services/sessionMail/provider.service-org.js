@@ -1091,14 +1091,26 @@ function renderInternshipProgressDetails(data = {}) {
   `;
 }
 
-function renderNeedAssistanceBlock(templateKey, templateData = {}) {
+function renderNeedAssistanceBlock(templateKey, templateData = {}, isCustomMail = false) {
   const supportEmail = getSessionMailSupportEmail();
+  const isProjectEmail = Boolean(
+    templateData.projectId || String(templateKey || "").startsWith("project_"),
+  );
   const supportUrl = buildSessionMailSupportMailto({
     templateKey,
     templateData,
-    introMessage:
-      "I received this VELoop Rewards internship/session email and need assistance.",
+    introMessage: isCustomMail
+      ? "I received a VELoop Rewards email and need assistance with its content or next steps."
+      : isProjectEmail
+        ? "I need assistance with my VELoop Rewards project assignment."
+        : "I received this VELoop Rewards internship/session email and need assistance.",
+    includeSessionDetails: !isCustomMail,
   });
+  const assistanceCopy = isCustomMail
+    ? "Have a question about this email or need help with the information shared? Contact the VELoop Rewards support team using the button below."
+    : isProjectEmail
+      ? "Need clarification about the project brief, requirements, project link or deadline? Contact the VELoop Rewards support team using the button below."
+      : "Have a question about this session notification, attendance record or internship progress? Click below to open a pre-filled email to the VELoop Rewards support team.";
 
   return `
     <div style="
@@ -1107,13 +1119,13 @@ function renderNeedAssistanceBlock(templateKey, templateData = {}) {
       border:1px solid #dfe9e1;
       border-radius:11px;
       background:#f8fbf8;
-      font-family:Arial,Helvetica,sans-serif;
+      font-family:Nunito,Arial,Helvetica,sans-serif;
     ">
-      <h3 style="margin:0 0 7px;color:#244b35;font-size:15px;line-height:1.4;">
+      <h3 style="margin:0 0 7px;color:#244b35;font-family:Poppins,Arial,sans-serif;font-size:15px;line-height:1.4;">
         Need assistance?
       </h3>
       <p style="margin:0 0 12px;color:#68756c;font-size:12px;line-height:1.7;">
-        Have a question about this session notification, attendance record or internship progress? Click below to open a pre-filled email to the VELoop Rewards support team.
+        ${escapeHtml(assistanceCopy)}
       </p>
       <a
         href="${escapeHtml(supportUrl)}"
@@ -1137,14 +1149,97 @@ function renderNeedAssistanceBlock(templateKey, templateData = {}) {
   `;
 }
 
+
+function renderProjectAssignmentDetails(data = {}) {
+  const rows = [
+    ["Intern ID", data.internId],
+    ["Project Title", data.projectTitle],
+    ["Project ID", data.projectId],
+    ["Domain", data.projectDomain || data.domain],
+    ["Assigned Date", data.assignedDate],
+    ["Duration", data.duration],
+    ["Deadline", data.deadline],
+    ...(data.groupName ? [["Internship Group", data.groupName]] : []),
+    ...(data.groupCode ? [["Group Code", data.groupCode]] : []),
+  ];
+  const tableRows = rows.map(([label, value]) => `
+    <tr>
+      <td style="padding:10px 12px;width:42%;border-bottom:1px solid #e4ebe5;color:#66766b;font-size:12px;">${escapeHtml(label)}</td>
+      <td style="padding:10px 12px;border-bottom:1px solid #e4ebe5;color:#183e2b;font-size:13px;font-weight:800;text-align:right;overflow-wrap:anywhere;">${escapeHtml(value || "—")}</td>
+    </tr>
+  `).join("");
+  const description = String(data.projectDescription || "").trim();
+  const policyLinks = [
+    ["Terms & Conditions", data.termsPolicyUrl || "https://www.veloopconsultancy.com/policies#terms"],
+    ["Privacy Policy", data.privacyPolicyUrl || "https://www.veloopconsultancy.com/policies#privacy"],
+    ["Certification Policy", data.certificationPolicyUrl || "https://www.veloopconsultancy.com/policies#certification"],
+    ["Stipend Policy", data.stipendPolicyUrl || "https://www.veloopconsultancy.com/policies#stipend"],
+  ].map(([label, url]) => {
+    const safe = safeHttpUrl(url, {});
+    return safe ? `<a href="${escapeHtml(safe)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin:4px 5px 4px 0;padding:8px 10px;border:1px solid #dce8df;border-radius:7px;background:#f6faf7;color:#176847;font-size:11px;font-weight:700;text-decoration:none;">${escapeHtml(label)} ↗</a>` : "";
+  }).join("");
+  return `
+    <div style="margin:22px 0;padding:18px;border:1px solid #dce8df;border-radius:12px;background:#f7faf7;">
+      <h2 style="margin:0 0 12px;color:#1c4a32;font-family:Poppins,Arial,sans-serif;font-size:18px;">Your Project Assignment</h2>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;background:#ffffff;border:1px solid #e4ebe5;">
+        ${tableRows}
+      </table>
+      ${description ? `<div style="margin-top:14px;padding-top:13px;border-top:1px solid #e4ebe5;"><strong style="display:block;margin-bottom:6px;color:#234b35;font-size:12px;">Project Brief</strong><div style="color:#58675d;font-size:12px;line-height:1.75;">${escapeHtml(description).replace(/\r?\n/g,"<br />")}</div></div>` : ""}
+      <div style="margin-top:16px;padding-top:13px;border-top:1px solid #e3ebe4;">
+        <strong style="display:block;margin-bottom:8px;color:#294c37;font-size:12px;">Important Programme Policies</strong>
+        ${policyLinks}
+      </div>
+    </div>
+  `;
+}
+
+function renderCustomOfferDetails(templateData = {}) {
+  if (templateData.recipientMatchedOffer !== true) return "";
+
+  const details = [
+    ["Name", templateData.internName],
+    ["Intern ID", templateData.internId],
+    ["Mode", templateData.mode],
+    ["Duration", templateData.duration],
+  ].filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== "");
+
+  if (!details.length) return "";
+
+  const rows = details.map(([label, value]) => `
+    <tr>
+      <td style="padding:9px 12px;border-bottom:1px solid #e8eee9;color:#748176;font-size:12px;width:38%;">${escapeHtml(label)}</td>
+      <td style="padding:9px 12px;border-bottom:1px solid #e8eee9;color:#263c2e;font-size:13px;font-weight:700;">${escapeHtml(value)}</td>
+    </tr>
+  `).join("");
+
+  return `
+    <div style="margin:20px 0;padding:16px 17px;border:1px solid #dfe9e1;border-radius:11px;background:#f8fbf8;font-family:Nunito,Arial,Helvetica,sans-serif;">
+      <h3 style="margin:0 0 10px;color:#244b35;font-family:Poppins,Arial,sans-serif;font-size:15px;line-height:1.4;">Your internship details</h3>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;">
+        ${rows}
+      </table>
+    </div>
+  `;
+}
+
 export function renderSessionMail(template, templateData = {}) {
   if (!template || !template.isActive) {
     throw new Error("The selected email template is missing or inactive.");
   }
 
-  const isCompletionEmail = template.templateKey === "internship_completed";
+  const queuedTemplateKey = String(template.templateKey || "").trim();
+  const isCompletionEmail = queuedTemplateKey === "internship_completed";
   const isRegistrationEmail =
-    template.templateKey === "internship_registration_completed";
+    queuedTemplateKey === "internship_registration_completed";
+  const isOfferOnboardingEmail =
+    template.category === "onboarding" ||
+    queuedTemplateKey.startsWith("offer_whatsapp_");
+  const isProjectEmail =
+    ["project_assignment", "project_resend", "project_reminder"].includes(template.category) ||
+    queuedTemplateKey.startsWith("project_assignment_") ||
+    queuedTemplateKey.startsWith("project_resend_") ||
+    queuedTemplateKey.startsWith("project_reminder_");
+  const isCustomEmail = ["custom", "custom_resend"].includes(template.category);
 
   const completionDetailsHtml = isCompletionEmail
     ? renderInternshipCompletionDetails(templateData)
@@ -1161,22 +1256,36 @@ export function renderSessionMail(template, templateData = {}) {
   //     ? ""
   //     : renderInternshipProgressDetails(templateData);
   const progressDetailsHtml =
-    isCompletionEmail || isRegistrationEmail || isOfferOnboardingEmail
+    isCompletionEmail || isRegistrationEmail || isOfferOnboardingEmail || isProjectEmail || isCustomEmail
       ? ""
       : renderInternshipProgressDetails(templateData);
+
+  const projectDetailsHtml = isProjectEmail
+    ? renderProjectAssignmentDetails(templateData)
+    : "";
+  const customOfferDetailsHtml = isCustomEmail
+    ? renderCustomOfferDetails(templateData)
+    : "";
 
   // Completion has its own assistance CTA; all other templates share this one.
   const needAssistanceHtml = isCompletionEmail
     ? ""
-    : renderNeedAssistanceBlock(template.templateKey, templateData);
+    : renderNeedAssistanceBlock(template.templateKey, templateData, isCustomEmail);
 
-  const fields = template.fields || {};
+  const fields = isCustomEmail
+    ? { ...(template.fields || {}), ...(templateData.customEmailFields || {}) }
+    : (template.fields || {});
   const design = template.design || {};
 
   // const subject = interpolate(template.subject, templateData).trim();
   const isTestMessage = templateData?.testMode === true;
 
-  const originalSubject = interpolate(template.subject, templateData).trim();
+  const originalSubject = interpolate(
+    isCustomEmail && templateData.customEmailSubject
+      ? templateData.customEmailSubject
+      : template.subject,
+    templateData,
+  ).trim();
 
   const subject = isTestMessage ? `[TEST] ${originalSubject}` : originalSubject;
 
@@ -1190,6 +1299,7 @@ export function renderSessionMail(template, templateData = {}) {
     design.backgroundColor || design.surfaceColor,
     "#f4f6fb",
   );
+  const surfaceColor = safeColor(design.surfaceColor, "#ffffff");
 
   const accentColor = safeColor(design.accentColor, "#2563eb");
 
@@ -1210,6 +1320,13 @@ export function renderSessionMail(template, templateData = {}) {
     fields.secondaryParagraph,
     templateData,
   );
+  const customParagraphsHtml = isCustomEmail
+    ? (Array.isArray(fields.paragraphs) ? fields.paragraphs : [])
+        .map((item) => String(item || "").trim())
+        .filter(Boolean)
+        .map((item) => `<div style="margin:0 0 17px;color:#344054;font-size:15px;line-height:1.8;">${renderText(item, templateData)}</div>`)
+        .join("")
+    : "";
   const footer = renderText(fields.footer, templateData);
 
   // const ctaLabel = interpolate(fields.ctaLabel, templateData).trim();
@@ -1290,7 +1407,7 @@ export function renderSessionMail(template, templateData = {}) {
       letter-spacing:.4px;
       text-align:center;
     ">
-      TEST EMAIL — NOT AN OFFICIAL ATTENDANCE NOTICE
+      ${isCustomEmail ? "TEST EMAIL — CUSTOM MAIL PREVIEW" : "TEST EMAIL — NOT AN OFFICIAL ATTENDANCE NOTICE"}
     </div>
   `
     : "";
@@ -1305,6 +1422,7 @@ export function renderSessionMail(template, templateData = {}) {
         <meta name="supported-color-schemes" content="light dark" />
         <title>${escapeHtml(subject)}</title>
         <style>
+          @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Poppins:wght@500;600;700;800&display=swap');
           :root { color-scheme:light dark; supported-color-schemes:light dark; }
           .email-shell { width:100% !important; max-width:640px !important; }
 
@@ -1377,7 +1495,7 @@ export function renderSessionMail(template, templateData = {}) {
                     : ""
                 }
                 <tr>
-                  <td class="email-main" style="padding:32px 30px;background:#ffffff;border-radius:14px;border-top:5px solid ${accentColor};">
+                  <td class="email-main" style="padding:32px 30px;background:${surfaceColor};border-radius:14px;border-top:5px solid ${accentColor};">
                     ${
                       eyebrow
                         ? `<div style="margin-bottom:14px;color:${accentColor};font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;">${eyebrow}</div>`
@@ -1385,7 +1503,7 @@ export function renderSessionMail(template, templateData = {}) {
                     }
                     ${
                       heading
-                        ? `<h1 style="margin:0 0 12px;font-size:27px;line-height:1.3;color:#172033;">${heading}</h1>`
+                        ? `<h1 style="margin:0 0 12px;font-family:Poppins,Arial,sans-serif;font-size:27px;line-height:1.3;color:#172033;">${heading}</h1>`
                         : ""
                     }
                     ${
@@ -1393,18 +1511,19 @@ export function renderSessionMail(template, templateData = {}) {
                         ? `<div style="margin:0 0 20px;color:#536174;font-size:16px;line-height:1.6;">${subheading}</div>`
                         : ""
                     }
-                    ${
+                    ${isCustomEmail ? customParagraphsHtml : `${
                       paragraph
                         ? `<div style="margin:0 0 17px;color:#344054;font-size:15px;line-height:1.8;">${paragraph}</div>`
                         : ""
-                    }
-                    ${
+                    }${
                       secondaryParagraph
                         ? `<div style="margin:0 0 17px;color:#536174;font-size:14px;line-height:1.8;">${secondaryParagraph}</div>`
                         : ""
-                    }
+                    }`}
+                    ${customOfferDetailsHtml}
                     ${ctaHtml}
                     ${progressDetailsHtml}
+                    ${projectDetailsHtml}
                     ${completionDetailsHtml}
                     ${registrationDetailsHtml}
                     ${needAssistanceHtml}
@@ -1526,13 +1645,13 @@ export async function sendBrevoEmail({ api, queueItem, template }) {
     queueItem?.templateKey || template?.templateKey || "",
   ).trim();
 
-  const templateForRender =
-    queuedTemplateKey === "internship_completed"
-      ? {
-          ...template,
-          templateKey: "internship_completed",
-        }
-      : template;
+  // The queue item is authoritative: pass its key into the renderer for every
+  // message type, including onboarding reminders. This keeps layout-specific
+  // validation and rendering decisions consistent with the queued template.
+  const templateForRender = {
+    ...template,
+    templateKey: queuedTemplateKey || template?.templateKey,
+  };
 
   let templateData =
     queueItem?.templateData && typeof queueItem.templateData === "object"
@@ -1545,13 +1664,22 @@ export async function sendBrevoEmail({ api, queueItem, template }) {
   const isOfferOnboardingEmail =
     template?.category === "onboarding" ||
     queuedTemplateKey.startsWith("offer_whatsapp_");
+  const isProjectEmail =
+    ["project_assignment", "project_resend", "project_reminder"].includes(template?.category) ||
+    queuedTemplateKey.startsWith("project_assignment_") ||
+    queuedTemplateKey.startsWith("project_resend_") ||
+    queuedTemplateKey.startsWith("project_reminder_");
+  const isCustomEmail = ["custom", "custom_resend"].includes(template?.category);
 
   // const isOfferOnboardingEmail = template.category === "onboarding";
 
   if (
     queuedTemplateKey &&
     queuedTemplateKey !== "internship_completed" &&
-    !isRegistrationEmail
+    !isRegistrationEmail &&
+    !isOfferOnboardingEmail &&
+    !isProjectEmail &&
+    !isCustomEmail
   ) {
     templateData = await ensureProgressTemplateData(queueItem, templateData);
   }
@@ -1561,7 +1689,10 @@ export async function sendBrevoEmail({ api, queueItem, template }) {
   if (
     queuedTemplateKey &&
     queuedTemplateKey !== "internship_completed" &&
-    !isRegistrationEmail
+    !isRegistrationEmail &&
+    !isOfferOnboardingEmail &&
+    !isProjectEmail &&
+    !isCustomEmail
   ) {
     const requiredProgressSections = [
       "Your Attendance &amp; Internship Progress",
@@ -1674,8 +1805,8 @@ export async function sendBrevoEmail({ api, queueItem, template }) {
   }
 
   const senderName = String(
-    process.env.SESSION_MAIL_SENDER_NAME || "VELoop CO.",
-  ).trim();
+    templateData.senderName || process.env.SESSION_MAIL_SENDER_NAME || "VELoop CO.",
+  ).trim().slice(0, 80);
 
   const payload = {
     sender: {

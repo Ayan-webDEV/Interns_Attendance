@@ -1062,24 +1062,55 @@ router.get(
     }
 
     if (query) {
+      const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const queryRegex = new RegExp(escapedQuery, "i");
       filter.$or = [
-        { name: { $regex: query, $options: "i" } },
-        { email: { $regex: query, $options: "i" } },
-        { internId: { $regex: query, $options: "i" } },
-        { whatsappNumber: { $regex: query, $options: "i" } },
-        { domain: { $regex: query, $options: "i" } },
+        { name: queryRegex },
+        { email: queryRegex },
+        { internId: queryRegex },
+        { whatsappNumber: queryRegex },
+        { domain: queryRegex },
       ];
     }
 
-    const interns = await User.find(filter)
+    const paginationRequested =
+      req.query.page !== undefined || req.query.limit !== undefined;
+    const pageValue = Number.parseInt(req.query.page, 10);
+    const limitValue = Number.parseInt(req.query.limit, 10);
+    const page = Number.isFinite(pageValue) && pageValue > 0 ? pageValue : 1;
+    const limit =
+      Number.isFinite(limitValue) && limitValue > 0
+        ? Math.min(limitValue, 100)
+        : 10;
+
+    const internQuery = User.find(filter)
       .select("-passwordHash -googleSub")
       .populate(
         "group",
         "name status durationDays actualStartDate actualEndDate plannedStartDate completedAt",
       )
-      .sort({ createdAt: -1 })
-      .limit(1000)
-      .lean();
+      .sort({ createdAt: -1 });
+
+    let interns;
+    let pagination;
+
+    if (paginationRequested) {
+      const [total, pageInterns] = await Promise.all([
+        User.countDocuments(filter),
+        internQuery.skip((page - 1) * limit).limit(limit).lean(),
+      ]);
+
+      interns = pageInterns;
+      pagination = {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      };
+    } else {
+      // Keep the existing full-list response for callers such as the wallet view.
+      interns = await internQuery.limit(1000).lean();
+    }
 
     const internIds = interns.map((intern) => intern._id);
 
@@ -1113,6 +1144,7 @@ router.get(
         mandatoryPercentage: 75,
         sessionsPerWorkingDay: 2,
       },
+      ...(pagination ? { pagination } : {}),
     });
   }),
 );
