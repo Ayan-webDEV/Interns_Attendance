@@ -105,16 +105,28 @@ const DESIGN_FIELDS = [
     hint: "Outer email background.",
   },
   {
+    key: "surfaceColor",
+    label: "Content surface colour",
+    type: "color",
+    hint: "Main content panel background.",
+  },
+  {
     key: "buttonColor",
     label: "Button colour",
     type: "color",
     hint: "CTA button background.",
   },
   {
+    key: "buttonTextColor",
+    label: "Button text colour",
+    type: "color",
+    hint: "Text colour used on the CTA button.",
+  },
+  {
     key: "fontFamily",
     label: "Email font",
     type: "select",
-    options: ["Arial", "Georgia", "Verdana", "Trebuchet MS", "Tahoma"],
+    options: ["Nunito", "Poppins", "Arial", "Georgia", "Verdana", "Trebuchet MS", "Tahoma"],
     hint: "Font used by the email body.",
   },
 ];
@@ -155,7 +167,9 @@ function hasTemplatePermission(overview) {
 
 function replacePreviewVariables(value) {
   const sampleValues = {
-    "{{internName}}": "Alex",
+    "{{internName}}": "Alex Morgan",
+    "{{internId}}": "VLRINT202601234",
+    "{{internBadge}}": "4:36",
     "{{sessionNumber}}": "4",
     "{{markedSessions}}": "15",
     "{{offerDuration}}": "3 months",
@@ -163,6 +177,16 @@ function replacePreviewVariables(value) {
     "{{dashboardUrl}}": "https://example.com/intern/dashboard",
     "{{supportUrl}}": "https://example.com/support",
     "{{companyName}}": "VELoop Rewards",
+    "{{projectTitle}}": "Responsive Rewards Dashboard",
+    "{{projectId}}": "FEDI001",
+    "{{projectDomain}}": "Frontend Development",
+    "{{projectDuration}}": "14 days",
+    "{{assignedDate}}": "30 December 2026",
+    "{{deadline}}": "13 January 2027",
+    "{{projectLink}}": "https://example.com/project-brief",
+    "{{groupName}}": "Frontend Group A",
+    "{{groupCode}}": "FG-01",
+    "{{attendancePercentage}}": "92%",
   };
 
   return Object.entries(sampleValues).reduce(
@@ -426,7 +450,6 @@ export default function SessionMailEditTemplates() {
 
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
-
   const isCEO = overview?.isCEO === true;
   const canEdit = hasTemplatePermission(overview);
 
@@ -437,20 +460,23 @@ export default function SessionMailEditTemplates() {
 
       try {
         const result = await fetchSessionMailTemplatesPage();
+        const attendanceTemplates = (result.templates || []).filter(
+          (item) => !["project_assignment", "project_resend", "project_reminder"].includes(item.category),
+        );
 
-        setTemplates(result.templates);
+        setTemplates(attendanceTemplates);
         setOverview(result.overview || null);
         setPageError("");
 
         setSelectedKey((previous) => {
           if (
             previous &&
-            result.templates.some((item) => item.templateKey === previous)
+            attendanceTemplates.some((item) => item.templateKey === previous)
           ) {
             return previous;
           }
 
-          return result.templates[0]?.templateKey || "";
+          return attendanceTemplates[0]?.templateKey || "";
         });
 
         if (manual) {
@@ -502,13 +528,14 @@ export default function SessionMailEditTemplates() {
 
   const selectedTemplate =
     templates.find((template) => template.templateKey === selectedKey) || null;
+  const selectedCanEdit = canEdit;
 
   const activeCount = templates.filter((template) => template.isActive).length;
 
   const startEditing = (group, fieldKey, value) => {
-    if (!canEdit) {
+    if (!selectedCanEdit) {
       toast(
-        "You need an active CEO-issued Edit Mail Templates permission to modify templates.",
+        "You need active Edit Mail Templates permission from the CEO.",
         "error",
       );
       return;
@@ -534,7 +561,7 @@ export default function SessionMailEditTemplates() {
   const saveField = async () => {
     if (!editing || !selectedTemplate || saving) return;
 
-    if (!canEdit) {
+    if (!selectedCanEdit) {
       toast(
         "Your Edit Mail Templates permission is missing or has expired.",
         "error",
@@ -620,7 +647,7 @@ export default function SessionMailEditTemplates() {
       editorValue: isEditing ? editing.value : "",
       setEditorValue: setEditingValue,
       saving,
-      canEdit,
+      canEdit: selectedCanEdit,
       onStart: () => startEditing(group, fieldKey, value),
       onCancel: cancelEditing,
       onSave: saveField,
@@ -641,20 +668,21 @@ export default function SessionMailEditTemplates() {
           <h1>Edit Mail Body</h1>
 
           <p>
-            Maintain separate email content and designs for attendance warnings,
-            progress milestones and internship check-ins.
+            Manage attendance and internship onboarding email content, calls to action and visual themes. Project communications have their own dedicated template library.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => loadTemplates(true)}
-          className={styles.refreshButton}
-          disabled={refreshing}
-        >
+        <div className={styles.headerActions}>
+          <button
+            type="button"
+            onClick={() => loadTemplates(true)}
+            className={styles.refreshButton}
+            disabled={refreshing}
+          >
           <RefreshCw size={14} className={refreshing ? styles.spin : ""} />
-          {refreshing ? "Refreshing..." : "Refresh"}
-        </button>
+            {refreshing ? "Refreshing..." : "Refresh"}
+          </button>
+        </div>
       </header>
 
       {/* ACCESS NOTICE */}
@@ -676,14 +704,12 @@ export default function SessionMailEditTemplates() {
             {isCEO
               ? "You can edit all email templates directly."
               : canEdit
-                ? "Your CEO-issued Edit Mail Templates permission is currently active."
-                : "You can preview templates, but editing requires a 60-minute edit_templates permission from the CEO."}
+                ? "Your attendance and onboarding template editing permission is active."
+                : "You can preview templates. Editing requires an active Edit Mail Templates permission from the CEO."}
           </p>
         </div>
 
-        {!isCEO && canEdit && (
-          <span className={styles.permissionBadge}>Granted</span>
-        )}
+        {!isCEO && canEdit && <span className={styles.permissionBadge}>Granted</span>}
       </section>
 
       {pageError && (
@@ -924,12 +950,11 @@ export default function SessionMailEditTemplates() {
         <EmailPreview template={selectedTemplate} />
       </div>
 
+
       <footer className={styles.pageFooter}>
         <ShieldCheck size={15} />
         <p>
-          Template changes are saved individually. This editor does not send
-          emails or alter attendance records. Email automation will use the
-          saved template fields when the sending service is connected.
+          Attendance and onboarding templates are managed here. Project assignment, resend and four-hour reminder templates are managed separately in Project Mail Templates.
         </p>
         <Link to="/admin/session-mails/queue">
           Queue & Activity <ArrowUpRight size={13} />

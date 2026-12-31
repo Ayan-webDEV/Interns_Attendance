@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 
 import {
   CheckCircle2,
@@ -69,6 +70,33 @@ export default function SessionMailTestCenter() {
 
   const [jobs, setJobs] = useState([]);
   const [checkingId, setCheckingId] = useState("");
+  const [scenarioFilter, setScenarioFilter] = useState("all");
+  const [selectedProjectTemplates, setSelectedProjectTemplates] = useState({
+    project_assignment: "",
+    project_resend: "",
+    project_reminder: "",
+  });
+
+  const projectCategories = [
+    { value: "project_assignment", label: "Assignment emails", hint: "Test a new project assignment email." },
+    { value: "project_resend", label: "Resend emails", hint: "Test a resend of an existing project." },
+    { value: "project_reminder", label: "4-hour reminders", hint: "Test the project reminder message." },
+  ];
+
+  const projectTemplates = useMemo(
+    () => scenarios.filter((item) => item.isProjectTemplate),
+    [scenarios],
+  );
+
+  const filteredScenarios = useMemo(() => scenarios.filter((item) => {
+    if (scenarioFilter === "all") return true;
+    if (scenarioFilter === "core") return !item.isProjectTemplate;
+    return item.category === scenarioFilter;
+  }), [scenarios, scenarioFilter]);
+
+  const readyScenarioCount = scenarios.filter(
+    (item) => item.templateExists && item.isActive,
+  ).length;
 
   // const loadScenarios = useCallback(
   //   async (quiet = false) => {
@@ -129,10 +157,21 @@ export default function SessionMailTestCenter() {
 
         setIsCEO(true);
 
-        // Then retrieve the test inbox and all ten template scenarios.
+        // Then retrieve the configured test inbox and all active template scenarios.
         const response = await fetchSessionMailTestScenarios();
 
-        setScenarios(response.scenarios || []);
+        const nextScenarios = response.scenarios || [];
+        setScenarios(nextScenarios);
+        setSelectedProjectTemplates((previous) => {
+          const next = { ...previous };
+          for (const category of ["project_assignment", "project_resend", "project_reminder"]) {
+            const categoryTemplates = nextScenarios.filter((item) => item.category === category);
+            if (!categoryTemplates.some((item) => item.templateKey === next[category])) {
+              next[category] = categoryTemplates[0]?.templateKey || "";
+            }
+          }
+          return next;
+        });
         setRecipient(response.testRecipientMasked || "");
         setActiveApiCount(Number(response.activeApiCount || 0));
       } catch (error) {
@@ -204,28 +243,13 @@ export default function SessionMailTestCenter() {
   };
 
   const handleSendAll = async () => {
-    if (scenarios.length !== 10) {
-      toast(
-        "All ten scenarios must be available before sending the full test set.",
-        "error",
-      );
-      return;
-    }
-
-    const unavailable = scenarios.filter(
-      (scenario) => !scenario.templateExists || !scenario.isActive,
-    );
-
-    if (unavailable.length) {
-      toast(
-        "Activate or restore all ten templates before sending the full test set.",
-        "error",
-      );
+    if (!readyScenarioCount) {
+      toast("There are no active templates available for testing.", "error");
       return;
     }
 
     const confirmed = window.confirm(
-      `Queue all ten template tests to ${recipient}?\n\nThis creates ten test messages. No real intern will receive them.`,
+      `Queue all ${readyScenarioCount} active template tests to ${recipient}?\n\nInactive or missing templates will be skipped. No real intern will receive these messages.`,
     );
 
     if (!confirmed) return;
@@ -234,7 +258,7 @@ export default function SessionMailTestCenter() {
 
     try {
       const response = await sendAllSessionMailTests();
-      const result = response.result;
+      const result = response.result || {};
 
       const newJobs = (result.results || [])
         .filter((item) => item.success)
@@ -250,12 +274,12 @@ export default function SessionMailTestCenter() {
 
       if (result.failed === 0) {
         toast(
-          `All ${result.queued} template tests have been queued.`,
+          `${result.queued || 0} tests queued successfully. ${result.skipped || 0} inactive/missing templates skipped.`,
           "success",
         );
       } else {
         toast(
-          `${result.queued} tests queued; ${result.failed} could not be queued.`,
+          `${result.queued || 0} tests queued; ${result.failed || 0} failed; ${result.skipped || 0} skipped.`,
           "error",
         );
       }
@@ -302,7 +326,10 @@ export default function SessionMailTestCenter() {
   };
 
   const isReadyToSend = Boolean(recipient) && activeApiCount > 0;
-  if (!isCEO) return null;
+
+  if (loading && scenarios.length === 0) {
+    return <SessionMailPageSkeleton variant="test-center" />;
+  }
 
   if (!loading && !isCEO) {
     return (
@@ -315,10 +342,6 @@ export default function SessionMailTestCenter() {
         </div>
       </section>
     );
-  }
-
-  if (loading && scenarios.length === 0) {
-    return <SessionMailPageSkeleton variant="test-center" />;
   }
 
   return (
@@ -334,8 +357,8 @@ export default function SessionMailTestCenter() {
           <div>
             <h2>Email Test Center</h2>
             <p>
-              Preview and test all ten automated internship email templates
-              without changing real attendance records.
+              Preview and test attendance, onboarding, project assignment, resend
+              and four-hour reminder templates without changing real intern records.
             </p>
           </div>
         </div>
@@ -375,10 +398,8 @@ export default function SessionMailTestCenter() {
         </div>
 
         <div className={styles.summaryCard}>
-          <span>Available templates</span>
-          <strong>
-            {scenarios.filter((item) => item.templateExists).length}/10
-          </strong>
+          <span>Active test templates</span>
+          <strong>{readyScenarioCount}/{scenarios.length}</strong>
         </div>
       </div>
 
@@ -396,19 +417,13 @@ export default function SessionMailTestCenter() {
       <div className={styles.actions}>
         <div>
           <h3>Template scenarios</h3>
-          <p>Preview each design or queue an individual test.</p>
+          <p>Preview each design or queue an individual test to the protected test inbox.</p>
         </div>
 
         <button
           type="button"
           className={styles.primaryButton}
-          disabled={
-            loading ||
-            sendingAll ||
-            !isReadyToSend ||
-            scenarios.length !== 10 ||
-            scenarios.some((item) => !item.templateExists || !item.isActive)
-          }
+          disabled={loading || sendingAll || !isReadyToSend || readyScenarioCount === 0}
           onClick={handleSendAll}
         >
           {sendingAll ? (
@@ -416,15 +431,79 @@ export default function SessionMailTestCenter() {
           ) : (
             <Send size={16} />
           )}
-          {sendingAll ? "Queueing tests..." : "Send all 10 tests"}
+          {sendingAll ? "Queueing tests..." : `Send all ${readyScenarioCount} active tests`}
         </button>
+      </div>
+
+      {projectTemplates.length > 0 && (
+        <section className={styles.projectTestPanel}>
+          <div className={styles.projectTestHeader}>
+            <div>
+              <span>PROJECT COMMUNICATIONS</span>
+              <h3>Test project email templates</h3>
+              <p>Select a template independently for each project mail type.</p>
+            </div>
+            <span className={styles.projectTestCount}>{projectTemplates.length} templates</span>
+          </div>
+          <div className={styles.projectTestGrid}>
+            {projectCategories.map((category) => {
+              const categoryTemplates = projectTemplates.filter((item) => item.category === category.value);
+              const selectedKey = selectedProjectTemplates[category.value] || "";
+              const selectedScenario = categoryTemplates.find((item) => item.templateKey === selectedKey);
+              const selectedReady = Boolean(selectedScenario?.templateExists && selectedScenario?.isActive);
+              return (
+                <div className={styles.projectTestType} key={category.value}>
+                  <strong>{category.label}</strong>
+                  <p>{category.hint}</p>
+                  <label className={styles.projectTestSelectLabel}>
+                    <span>Choose template</span>
+                    <select
+                      value={selectedKey}
+                      onChange={(event) => setSelectedProjectTemplates((previous) => ({ ...previous, [category.value]: event.target.value }))}
+                      disabled={!categoryTemplates.length}
+                    >
+                      {!categoryTemplates.length ? <option value="">No templates available</option> : null}
+                      {categoryTemplates.map((item) => (
+                        <option key={item.templateKey} value={item.templateKey} disabled={!item.templateExists || !item.isActive}>
+                          {item.label}{!item.isActive ? " · Inactive" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className={styles.projectTestActions}>
+                    <button type="button" className={styles.secondaryButton} disabled={!selectedReady || previewLoading} onClick={() => handlePreview(selectedScenario)}>
+                      <Eye size={14}/> Preview
+                    </button>
+                    <button type="button" className={styles.sendButton} disabled={!selectedReady || !isReadyToSend || sendingAll || sendingKey === selectedKey} onClick={() => handleSend(selectedScenario)}>
+                      <Send size={14}/> {sendingKey === selectedKey ? "Queueing…" : "Send test"}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      <div className={styles.scenarioToolbar}>
+        <label>
+          <span>Filter templates</span>
+          <select value={scenarioFilter} onChange={(event) => setScenarioFilter(event.target.value)}>
+            <option value="all">All testable templates</option>
+            <option value="core">Attendance & onboarding tests</option>
+            <option value="project_assignment">Project assignment</option>
+            <option value="project_resend">Project resend</option>
+            <option value="project_reminder">Project reminders</option>
+          </select>
+        </label>
+        <span>{filteredScenarios.length} shown · {readyScenarioCount} active</span>
       </div>
 
       {loading ? (
         <div className={styles.emptyState}>Loading email test scenarios...</div>
       ) : (
         <div className={styles.scenarioList}>
-          {scenarios.map((scenario, index) => {
+          {filteredScenarios.map((scenario, index) => {
             const job = jobs.find(
               (item) => item.templateKey === scenario.templateKey,
             );
@@ -511,41 +590,32 @@ export default function SessionMailTestCenter() {
         <div className={styles.emptyState}>Preparing email preview...</div>
       )}
 
-      {preview && (
-        <div className={styles.previewPanel}>
-          <div className={styles.previewHeader}>
-            <div>
-              <span>EMAIL PREVIEW</span>
-              <h3>{preview.label}</h3>
+      {preview && typeof document !== "undefined" && createPortal(
+        <div
+          className={styles.previewModalOverlay}
+          role="presentation"
+          onMouseDown={(event) => event.target === event.currentTarget && setPreview(null)}
+        >
+          <section className={styles.previewModal} role="dialog" aria-modal="true" aria-label={`Email preview: ${preview.label}`}>
+            <div className={styles.previewHeader}>
+              <div>
+                <span>EMAIL PREVIEW</span>
+                <h3>{preview.label}</h3>
+              </div>
+              <button type="button" className={styles.iconButton} onClick={() => setPreview(null)} aria-label="Close preview"><X size={18}/></button>
             </div>
-
-            <button
-              type="button"
-              className={styles.iconButton}
-              onClick={() => setPreview(null)}
-              title="Close preview"
-            >
-              <X size={18} />
-            </button>
-          </div>
-
-          <div className={styles.previewSubject}>
-            <span>Subject</span>
-            <strong>{preview.subject}</strong>
-          </div>
-
-          <div className={styles.previewRecipient}>
-            <span>Test recipient</span>
-            <strong>{preview.recipientMasked}</strong>
-          </div>
-
-          <iframe
-            title={`Preview: ${preview.label}`}
-            srcDoc={preview.htmlContent}
-            sandbox=""
-            className={styles.previewFrame}
-          />
-        </div>
+            <div className={styles.previewSubject}>
+              <span>Subject</span>
+              <strong>{preview.subject}</strong>
+            </div>
+            <div className={styles.previewRecipient}>
+              <span>Test recipient</span>
+              <strong>{preview.recipientMasked}</strong>
+            </div>
+            <iframe title={`Preview: ${preview.label}`} srcDoc={preview.htmlContent} sandbox="" className={styles.previewFrame}/>
+          </section>
+        </div>,
+        document.body,
       )}
 
       {jobs.length > 0 && (

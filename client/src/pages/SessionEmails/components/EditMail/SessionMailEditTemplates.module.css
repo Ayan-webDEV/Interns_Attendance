@@ -1023,3 +1023,33 @@
     flex-direction: column;
   }
 }
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 900px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+
+  .previewPanel {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .headerActions {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .headerActions > button {
+    flex: 1;
+  }
+
+}

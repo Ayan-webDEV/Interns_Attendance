@@ -7,9 +7,12 @@ import SessionMailAddApis from "./components/AddApis/SessionMailAddApis";
 import SessionMailEditApis from "./components/EditApis/SessionMailEditApis";
 import SessionMailTeamPermissions from "./components/TeamPermissions/SessionMailTeamPermissions";
 import SessionMailEditTemplates from "./components/EditMail/SessionMailEditTemplates";
+import ProjectMailTemplates from "./components/ProjectMailTemplates/ProjectMailTemplates.jsx";
 import SessionMailQueueActivity from "./components/QueueActivity/SessionMailQueueActivity";
 // import SessionMailQueueActivity from "./components/QueueActivity/SessionMailQueueActivity.jsx";
 import SessionMailTestCenter from "./components/TestCenter/SessionMailTestCenter.jsx";
+import CustomMailPage from "./components/CustomMail/CustomMailPage.jsx";
+import CustomMailTemplatesPage from "./components/CustomMail/CustomMailTemplatesPage.jsx";
 
 import styles from "./SessionEmailsPage.module.css";
 
@@ -19,7 +22,12 @@ const SECTION_NAMES = {
   "/admin/session-mails/apis/edit": "Edit APIs",
   "/admin/session-mails/permissions": "Team Permissions",
   "/admin/session-mails/templates": "Edit Mail Body",
+  "/admin/session-mails/project-templates": "Project Mail Templates",
   "/admin/session-mails/queue": "Queue & Activity",
+  "/admin/session-mails/custom-mails/send": "Send Custom Mails",
+  "/admin/session-mails/custom-mails/resend": "Add Resend Content",
+  "/admin/session-mails/custom-mails/recipients": "Custom Mail Recipients",
+  "/admin/session-mails/custom-templates": "Edit Custom Templates",
 };
 
 export default function SessionEmailsPage() {
@@ -46,11 +54,20 @@ export default function SessionEmailsPage() {
   if (currentPath === "/admin/session-mails/templates") {
     return <SessionMailEditTemplates />;
   }
+  if (currentPath === "/admin/session-mails/project-templates") {
+    return <ProjectMailTemplates />;
+  }
   if (currentPath === "/admin/session-mails/queue/test") {
     return <SessionMailTestCenter />;
   }
   if (currentPath === "/admin/session-mails/queue") {
     return <SessionMailQueueActivity />;
+  }
+  if (currentPath.startsWith("/admin/session-mails/custom-mails/")) {
+    return <CustomMailPage />;
+  }
+  if (currentPath === "/admin/session-mails/custom-templates") {
+    return <CustomMailTemplatesPage />;
   }
 
   const currentSection = SECTION_NAMES[currentPath];

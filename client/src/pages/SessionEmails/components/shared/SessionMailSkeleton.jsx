@@ -93,6 +93,29 @@ function TestCenterSkeleton() {
       <Banner />
       <Metrics count={3} />
 
+      <section className={styles.panel}>
+        <div className={styles.sectionHeading}>
+          <div>
+            <Bone className={styles.sectionTitle} />
+            <Bone className={styles.sectionDescription} />
+          </div>
+          <Bone className={styles.tag} />
+        </div>
+        <div className={styles.projectTestSkeletonGrid}>
+          {[1, 2, 3].map((item) => (
+            <div className={styles.projectTestSkeletonCard} key={item}>
+              <Bone className={styles.rowTitle} />
+              <Bone className={styles.descriptionWide} />
+              <Bone className={styles.fieldInput} />
+              <div className={styles.projectTestSkeletonActions}>
+                <Bone className={styles.testAction} />
+                <Bone className={styles.testAction} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
       <div className={styles.sectionHeading}>
         <div>
           <Bone className={styles.sectionTitle} />

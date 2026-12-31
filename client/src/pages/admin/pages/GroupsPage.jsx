@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Archive,
   CalendarClock,
@@ -17,10 +17,12 @@ import {
   Play,
   CheckCircle2,
   ShieldCheck,
+  FolderKanban,
 } from "lucide-react";
 
 import { Field } from "../../../components/ui/Primitives.jsx";
 import FullscreenModal from "../components/FullscreenModal.jsx";
+import InternName from "../../../components/ui/InternName.jsx";
 import GroupSummaryBar from "../components/GroupSummaryBar.jsx";
 import AdminPageHeader from "../components/AdminPageHeader.jsx";
 import LORManagement from "./LORManagement.jsx";
@@ -86,6 +88,45 @@ export default function GroupsPage(props) {
   const [terminationTarget, setTerminationTarget] = useState(null);
   const [terminationReason, setTerminationReason] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
+  const [projectAssignGroup, setProjectAssignGroup] = useState(null);
+  const [projectEligibleInterns, setProjectEligibleInterns] = useState([]);
+  const [projectEligibleLoading, setProjectEligibleLoading] = useState(false);
+  const [projectAssignMode, setProjectAssignMode] = useState("all");
+  const [projectSelectedInternIds, setProjectSelectedInternIds] = useState([]);
+  const [projectAssignedDate, setProjectAssignedDate] = useState(() => {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit",
+    }).formatToParts(new Date());
+    const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+    return `${values.year}-${values.month}-${values.day}`;
+  });
+  const [projectDurationDays, setProjectDurationDays] = useState("");
+  const [projectAssignResult, setProjectAssignResult] = useState(null);
+  const [canAssignProjects, setCanAssignProjects] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!session?.token) {
+      setCanAssignProjects(false);
+      return undefined;
+    }
+
+    api("/session-mails/overview", { token: session.token })
+      .then((overview) => {
+        if (!active) return;
+        const granted = (overview?.permissions || []).some((item) =>
+          item.permissionType === "assign_project" &&
+          new Date(item.expiresAt).getTime() > Date.now() &&
+          (item.allApis === true || !item.apiNumbers?.length),
+        );
+        setCanAssignProjects(Boolean(overview?.isCEO || granted));
+      })
+      .catch(() => {
+        if (active) setCanAssignProjects(false);
+      });
+
+    return () => { active = false; };
+  }, [session?.token]);
 
   const updateForm = (key, value) =>
     setGroupForm((previous) => ({ ...previous, [key]: value }));
@@ -169,6 +210,60 @@ export default function GroupsPage(props) {
       }
     } catch (error) {
       notify(error.message);
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const openProjectAssignment = async (group) => {
+    setProjectAssignGroup(group);
+    setProjectEligibleInterns([]);
+    setProjectSelectedInternIds([]);
+    setProjectAssignMode("all");
+    setProjectAssignResult(null);
+    setProjectDurationDays("");
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit",
+    }).formatToParts(new Date());
+    const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+    setProjectAssignedDate(`${values.year}-${values.month}-${values.day}`);
+    setProjectEligibleLoading(true);
+    try {
+      const response = await api(`/projects/assignments/eligible/${group._id}`, {
+        token: session.token,
+      });
+      setProjectEligibleInterns(response.interns || []);
+    } catch (error) {
+      notify(error.message || "Could not load registered interns for project assignment.");
+      setProjectAssignGroup(null);
+    } finally {
+      setProjectEligibleLoading(false);
+    }
+  };
+
+  const submitGroupProjectAssignment = async () => {
+    if (!projectAssignGroup || actionBusy) return;
+    if (projectAssignMode === "selected" && !projectSelectedInternIds.length) {
+      notify("Select at least one registered intern.");
+      return;
+    }
+    setActionBusy(true);
+    try {
+      const response = await api(`/projects/assignments/group/${projectAssignGroup._id}`, {
+        token: session.token,
+        method: "POST",
+        body: JSON.stringify({
+          mode: projectAssignMode,
+          userIds: projectAssignMode === "selected" ? projectSelectedInternIds : [],
+          assignedDate: projectAssignedDate,
+          ...(projectDurationDays ? { durationDays: Number(projectDurationDays) } : {}),
+        }),
+      });
+      setProjectAssignResult(response.result || response);
+      notify(`${response.result?.queued ?? response.queued ?? 0} project emails queued; ${response.result?.skipped ?? response.skipped ?? 0} skipped; ${response.result?.failed ?? response.failed ?? 0} failed.`);
+      await refresh(true);
+    } catch (error) {
+      notify(error.message || "Group project assignment could not be completed.");
     } finally {
       setActionBusy(false);
     }
@@ -450,6 +545,17 @@ export default function GroupsPage(props) {
                   <button
                     type="button"
                     className="btn btn-secondary btn-small"
+                    disabled={!canAssignProjects || actionBusy || projectEligibleLoading || group.status === "completed"}
+                    title={canAssignProjects ? "Assign domain-matched projects to registered interns" : "CEO access or an active 120-minute Assign & Resend Projects permission is required"}
+                    onClick={() => openProjectAssignment(group)}
+                  >
+                    <FolderKanban size={13} />
+                    Assign project
+                  </button>
+
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-small"
                     onClick={() => exportAttendance(group)}
                   >
                     <FileSpreadsheet size={13} />
@@ -685,6 +791,115 @@ export default function GroupsPage(props) {
           />
         </section>
       ) : null}
+
+      <FullscreenModal
+        open={Boolean(projectAssignGroup)}
+        title={`Assign projects · ${projectAssignGroup?.name || "Group"}`}
+        description="Only registered interns with a completed account are eligible. Manually added placeholder records are excluded. Project domains are matched automatically."
+        size="large"
+        onClose={() => !actionBusy && !projectEligibleLoading && setProjectAssignGroup(null)}
+        footer={
+          projectAssignResult ? (
+            <button type="button" className="btn btn-primary" onClick={() => setProjectAssignGroup(null)}>
+              Done
+            </button>
+          ) : (
+            <>
+              <button type="button" className="btn btn-secondary" onClick={() => setProjectAssignGroup(null)} disabled={actionBusy || projectEligibleLoading}>Cancel</button>
+              <button type="button" className="btn btn-primary" onClick={submitGroupProjectAssignment} disabled={actionBusy || projectEligibleLoading || !projectEligibleInterns.length || (projectAssignMode === "selected" && !projectSelectedInternIds.length)}>
+                <FolderKanban size={15} /> {actionBusy ? "Queueing projects…" : "Confirm assignment"}
+              </button>
+            </>
+          )
+        }
+      >
+        {projectAssignGroup ? (
+          projectAssignResult ? (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+                <strong className="text-emerald-900">Group assignment processed</strong>
+                <p className="mt-1 text-sm text-emerald-800">{projectAssignResult.queued || 0} queued · {projectAssignResult.skipped || 0} skipped · {projectAssignResult.failed || 0} failed from {projectAssignResult.total || 0} eligible interns.</p>
+              </div>
+              {Array.isArray(projectAssignResult.results) && projectAssignResult.results.some((item) => item.skipped || item.error) ? (
+                <div className="max-h-64 overflow-auto rounded-xl border border-slate-200">
+                  {projectAssignResult.results.filter((item) => item.skipped || item.error).map((item, index) => (
+                    <div key={`${item.email || item.internId || index}`} className="border-b border-slate-100 px-3 py-2 text-xs last:border-b-0">
+                      <strong>{item.internId || item.email || "Intern"}</strong>
+                      <span className="ml-2 text-rose-700">{item.reason || item.error || "Not queued"}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <div className="space-y-5">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className={`flex cursor-pointer gap-3 rounded-xl border p-4 ${projectAssignMode === "all" ? "border-emerald-500 bg-emerald-50" : "border-slate-200 bg-white"}`}>
+                  <input type="radio" name="projectAssignMode" value="all" checked={projectAssignMode === "all"} onChange={() => setProjectAssignMode("all")} />
+                  <span><strong className="block text-sm text-slate-900">Assign ALL</strong><small className="mt-1 block text-xs text-slate-500">Assign each eligible registered intern in this group.</small></span>
+                </label>
+                <label className={`flex cursor-pointer gap-3 rounded-xl border p-4 ${projectAssignMode === "selected" ? "border-emerald-500 bg-emerald-50" : "border-slate-200 bg-white"}`}>
+                  <input type="radio" name="projectAssignMode" value="selected" checked={projectAssignMode === "selected"} onChange={() => setProjectAssignMode("selected")} />
+                  <span><strong className="block text-sm text-slate-900">Assign selected</strong><small className="mt-1 block text-xs text-slate-500">Choose only the registered interns who should receive a project.</small></span>
+                </label>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Assigned date">
+                  <input type="date" className="input w-full" value={projectAssignedDate} onChange={(event) => setProjectAssignedDate(event.target.value)} required />
+                </Field>
+                <Field label="Override duration (days) · optional">
+                  <input type="number" min="1" max="3650" className="input w-full" value={projectDurationDays} onChange={(event) => setProjectDurationDays(event.target.value)} placeholder="Use each project's default duration" />
+                </Field>
+              </div>
+
+              <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-xs">
+                <span className="font-semibold text-slate-600">Eligible registered interns</span>
+                <strong className="text-slate-900">{projectEligibleInterns.length}</strong>
+              </div>
+
+              {projectEligibleLoading ? (
+                <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4" role="status" aria-label="Loading registered interns">
+                  <div className="mb-2 h-4 w-48 animate-pulse rounded bg-slate-200" />
+                  {Array.from({ length: 5 }, (_, index) => (
+                    <div key={index} className="flex items-center gap-3 border-b border-slate-100 pb-3 last:border-b-0 last:pb-0">
+                      <span className="h-4 w-4 animate-pulse rounded bg-slate-200" />
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <div className="h-3 w-40 max-w-full animate-pulse rounded bg-slate-200" />
+                        <div className="h-2.5 w-56 max-w-full animate-pulse rounded bg-slate-100" />
+                      </div>
+                      <span className="h-6 w-24 animate-pulse rounded-full bg-emerald-50" />
+                    </div>
+                  ))}
+                </div>
+              ) : projectAssignMode === "selected" ? (
+                <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-white">
+                  {projectEligibleInterns.map((intern) => (
+                    <label key={intern._id} className="flex cursor-pointer items-center gap-3 border-b border-slate-100 px-3 py-3 last:border-b-0 hover:bg-slate-50">
+                      <input
+                        type="checkbox"
+                        checked={projectSelectedInternIds.includes(String(intern._id))}
+                        onChange={(event) => setProjectSelectedInternIds((previous) => event.target.checked ? [...previous, String(intern._id)] : previous.filter((id) => id !== String(intern._id)))}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <strong className="block truncate text-xs text-slate-900"><InternName name={intern.name || "Unnamed intern"} badge={intern.badge} /></strong>
+                        <small className="block text-xs text-slate-500">{intern.internId || "—"} · {intern.email}</small>
+                      </span>
+                      <span className="max-w-36 truncate rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-800">{intern.domain || "Domain not set"}</span>
+                    </label>
+                  ))}
+                  {!projectEligibleInterns.length ? <p className="p-4 text-sm text-slate-500">No registered interns are eligible in this group.</p> : null}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 p-4 text-sm text-emerald-900">
+                  <strong>{projectEligibleInterns.length} registered intern(s)</strong> will be considered. Each intern receives a project matching their own domain. Manually added placeholder records and incomplete registrations are excluded automatically.
+                </div>
+              )}
+              <p className="text-xs leading-5 text-slate-500">Template variants rotate sequentially. Each initial project email is queued first; its four-hour reminder is scheduled only after the assignment email is successfully sent.</p>
+            </div>
+          )
+        ) : null}
+      </FullscreenModal>
 
       <FullscreenModal
         open={Boolean(addGroup)}

@@ -53,9 +53,29 @@ const PERMISSION_OPTIONS = {
     duration: 180,
   },
   edit_templates: {
-    label: "Edit Mail Templates",
-    description: "Change subjects, email content and template design.",
+    label: "Edit Session Mail Templates",
+    description: "Change attendance, onboarding and session email content.",
     duration: 60,
+  },
+  add_project: {
+    label: "Add Projects & Domains",
+    description: "Create new project briefs and add project domains.",
+    duration: 120,
+  },
+  edit_project: {
+    label: "Edit Projects & Domains",
+    description: "Modify project briefs, project details and domain settings.",
+    duration: 120,
+  },
+  assign_project: {
+    label: "Assign & Resend Projects",
+    description: "Manually or automatically assign projects and resend assignment emails.",
+    duration: 120,
+  },
+  edit_project_templates: {
+    label: "Edit Project Mail Templates",
+    description: "Create, edit and manage assignment, resend and reminder templates.",
+    duration: 120,
   },
 };
 
@@ -369,7 +389,7 @@ export default function SessionMailTeamPermissions() {
   }, []);
 
   useEffect(() => {
-    if (permissionType === "add_api" || permissionType === "edit_templates") {
+    if (["add_api", "edit_templates", "add_project", "edit_project", "assign_project", "edit_project_templates"].includes(permissionType)) {
       setScope("all");
       setSelectedApiNumbers([]);
     }
@@ -460,7 +480,7 @@ export default function SessionMailTeamPermissions() {
     }
 
     if (
-      permissionType !== "add_api" &&
+      !["add_api", "edit_templates", "add_project", "edit_project", "assign_project", "edit_project_templates"].includes(permissionType) &&
       scope === "selected" &&
       selectedApiNumbers.length === 0
     ) {
@@ -469,7 +489,7 @@ export default function SessionMailTeamPermissions() {
     }
 
     const apiNumbers =
-      ["add_api", "edit_templates"].includes(permissionType) || scope === "all"
+      ["add_api", "edit_templates", "add_project", "edit_project", "assign_project", "edit_project_templates"].includes(permissionType) || scope === "all"
         ? []
         : selectedApiNumbers;
 
@@ -834,9 +854,11 @@ export default function SessionMailTeamPermissions() {
                       <option value="view_api">View APIs</option>
                       <option value="edit_api">Edit APIs</option>
                       <option value="add_api">Add APIs</option>
-                      <option value="edit_templates">
-                        Edit Mail Templates
-                      </option>
+                      <option value="edit_templates">Edit Session Mail Templates</option>
+                      <option value="add_project">Add Projects &amp; Domains</option>
+                      <option value="edit_project">Edit Projects &amp; Domains</option>
+                      <option value="assign_project">Assign &amp; Resend Projects</option>
+                      <option value="edit_project_templates">Edit Project Mail Templates</option>
                     </select>
 
                     <span className={styles.formHint}>
@@ -853,7 +875,7 @@ export default function SessionMailTeamPermissions() {
                     </span>
                   </div>
 
-                  {!["add_api", "edit_templates"].includes(permissionType) && (
+                  {!["add_api", "edit_templates", "add_project", "edit_project", "assign_project", "edit_project_templates"].includes(permissionType) && (
                     <div className={styles.formGroup}>
                       <label>API access scope</label>
 
@@ -937,7 +959,7 @@ export default function SessionMailTeamPermissions() {
                     </div>
                   )}
 
-                  {["add_api", "edit_templates"].includes(permissionType) && (
+                  {["add_api", "edit_templates", "add_project", "edit_project", "assign_project", "edit_project_templates"].includes(permissionType) && (
                     <div className={styles.globalPermissionNote}>
                       <CheckCircle2 size={16} />
                       {permissionType === "edit_templates"

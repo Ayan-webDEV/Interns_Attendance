@@ -26,6 +26,7 @@ import {
   KeyRound,
   Plus,
   FileText,
+  FolderKanban,
   Activity,
   Eye,
   FileCog,
@@ -35,6 +36,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { tokenStore } from "../../api/client";
 import styles from "./Shell.module.css";
+import InternName from "../ui/InternName.jsx";
 
 const internLinks = [
   { to: "/intern/dashboard", label: "Overview", icon: LayoutDashboard },
@@ -84,11 +86,18 @@ const pathLabels = {
   "/admin/offer-letter/email-history": "Offer Letter Email History",
   "/admin/offer-letter/analytics": "Offer Letter Analytics",
   "/admin/offer-letter/settings": "Offer Letter Email & Settings",
+  "/admin/projects/add": "Add Project",
+  "/admin/projects/view": "View Project",
+  "/admin/projects/edit": "Edit Project",
+  "/admin/projects/assign": "Assign Project",
+  "/admin/projects/assigned": "View Assigned Projects",
+  "/admin/projects/domains": "Add Domain",
   // "/admin/session-mails": "API & Mails",
   "/admin/session-mails/apis/add": "Add APIs",
   "/admin/session-mails/apis/edit": "Edit APIs",
   "/admin/session-mails/apis/view": "View APIs",
   "/admin/session-mails/templates": "Edit Mails",
+  "/admin/session-mails/project-templates": "Project Mail Templates",
   "/admin/session-mails/queue": "Queue & Activity",
   "/admin/session-mails/queue/test": "Email Test Center",
 };
@@ -117,17 +126,29 @@ export default function Shell({ user, onLogout }) {
     location.pathname.startsWith("/admin/session-mails/apis"),
   );
 
-  const [templatesExpanded, setTemplatesExpanded] = useState(() =>
-    location.pathname.startsWith("/admin/session-mails/templates"),
+  const [templatesExpanded, setTemplatesExpanded] = useState(
+    () =>
+      location.pathname.startsWith("/admin/session-mails/templates") ||
+      location.pathname.startsWith("/admin/session-mails/project-templates"),
   );
 
   const [offerLetterExpanded, setOfferLetterExpanded] = useState(() =>
     location.pathname.startsWith("/admin/offer-letter"),
   );
 
+  const [projectAssignerExpanded, setProjectAssignerExpanded] = useState(() =>
+    location.pathname.startsWith("/admin/projects"),
+  );
+
   useEffect(() => {
     if (location.pathname.startsWith("/admin/offer-letter")) {
       setOfferLetterExpanded(true);
+    }
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (location.pathname.startsWith("/admin/projects")) {
+      setProjectAssignerExpanded(true);
     }
   }, [location.pathname]);
 
@@ -228,7 +249,10 @@ export default function Shell({ user, onLogout }) {
       setApiKeysExpanded(true);
     }
 
-    if (location.pathname.startsWith("/admin/session-mails/templates")) {
+    if (
+      location.pathname.startsWith("/admin/session-mails/templates") ||
+      location.pathname.startsWith("/admin/session-mails/project-templates")
+    ) {
       setTemplatesExpanded(true);
     }
   }, [location.pathname]);
@@ -386,6 +410,90 @@ export default function Shell({ user, onLogout }) {
               )}
             </section>
           )}
+          {/* PROJECT ASSIGNER — expandable operations section */}
+          {isAdmin && (
+            <section className={`${styles.sessionMailSection} flex flex-col`}>
+              <p className={styles.sessionMailMiniLabel}>PROJECT OPERATIONS</p>
+              <button
+                type="button"
+                className={`${styles.navItem} ${styles.sessionMailTreeToggle} ${
+                  location.pathname.startsWith("/admin/projects")
+                    ? styles.sessionMailTreeActive
+                    : ""
+                }`}
+                onClick={() =>
+                  setProjectAssignerExpanded((previous) => !previous)
+                }
+                aria-expanded={projectAssignerExpanded}
+                aria-controls="project-assigner-navigation"
+              >
+                <span className={styles.navIcon}>
+                  <FolderKanban size={18} strokeWidth={1.9} />
+                </span>
+                <span className={styles.navText}>Project Assigner</span>
+                <ChevronDown
+                  size={15}
+                  className={`${styles.sessionMailArrow} ${
+                    projectAssignerExpanded ? styles.sessionMailArrowOpen : ""
+                  }`}
+                />
+              </button>
+              {projectAssignerExpanded && (
+                <div
+                  id="project-assigner-navigation"
+                  className={`${styles.sessionMailChildren} flex flex-col`}
+                >
+                  {[
+                    {
+                      to: "/admin/projects/add",
+                      label: "Add Project",
+                      icon: Plus,
+                    },
+                    {
+                      to: "/admin/projects/view",
+                      label: "View Project",
+                      icon: Eye,
+                    },
+                    {
+                      to: "/admin/projects/edit",
+                      label: "Edit Project",
+                      icon: FileCog,
+                    },
+                    {
+                      to: "/admin/projects/assign",
+                      label: "Assign Project",
+                      icon: ClipboardCheck,
+                    },
+                    {
+                      to: "/admin/projects/assigned",
+                      label: "View Assigned Projects",
+                      icon: Inbox,
+                    },
+                    {
+                      to: "/admin/projects/domains",
+                      label: "Add Domain",
+                      icon: Layers3,
+                    },
+                  ].map(({ to, label, icon: Icon }) => (
+                    <NavLink
+                      key={to}
+                      to={to}
+                      onClick={() => setMobileOpen(false)}
+                      className={({ isActive }) =>
+                        `${styles.sessionMailChildLink} ${
+                          isActive ? styles.sessionMailChildActive : ""
+                        }`
+                      }
+                    >
+                      <Icon size={16} />
+                      {label}
+                    </NavLink>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
           {isAdmin && <p className={styles.navLabel}>PEOPLE & REWARDS</p>}
           {links
             .slice(isAdmin ? 5 : 2)
@@ -527,7 +635,12 @@ export default function Shell({ user, onLogout }) {
               <button
                 type="button"
                 className={`${styles.navItem} ${styles.sessionMailTreeToggle} ${
-                  location.pathname.startsWith("/admin/session-mails/templates")
+                  location.pathname.startsWith(
+                    "/admin/session-mails/templates",
+                  ) ||
+                  location.pathname.startsWith(
+                    "/admin/session-mails/project-templates",
+                  )
                     ? styles.sessionMailTreeActive
                     : ""
                 }`}
@@ -561,6 +674,18 @@ export default function Shell({ user, onLogout }) {
                   >
                     <Inbox size={16} />
                     Edit Mail Body
+                  </NavLink>
+                  <NavLink
+                    to="/admin/session-mails/project-templates"
+                    onClick={() => setMobileOpen(false)}
+                    className={({ isActive }) =>
+                      `${styles.sessionMailChildLink} ${
+                        isActive ? styles.sessionMailChildActive : ""
+                      }`
+                    }
+                  >
+                    <FolderKanban size={16} />
+                    Project Mail Templates
                   </NavLink>
                 </div>
               )}
@@ -661,7 +786,13 @@ export default function Shell({ user, onLogout }) {
                 )}
               </div>
               <div className={styles.userMeta}>
-                <b>{user?.name || "Workspace user"}</b>
+                <b>
+                  <InternName
+                    name={user?.name}
+                    badge={user?.badge}
+                    fallback="Workspace user"
+                  />
+                </b>
                 <span>
                   {isAdmin
                     ? "Administrator"

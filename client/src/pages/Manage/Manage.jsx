@@ -78,6 +78,7 @@ export default function Manage({ user }) {
   const loc = useLocation();
   const toast = useToast();
   const rawPath = loc.pathname;
+  const loadedPathRef = useRef("");
   const normalizedPath = rawPath.startsWith("/intern/")
     ? rawPath.replace("/intern", "")
     : rawPath;
@@ -106,6 +107,21 @@ export default function Manage({ user }) {
     [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false),
     [search, setSearch] = useState(""),
+    [internPage, setInternPage] = useState(1),
+    [internPagination, setInternPagination] = useState({
+      page: 1,
+      limit: 10,
+      total: 0,
+      totalPages: 0,
+    }),
+    [attendanceSearch, setAttendanceSearch] = useState(""),
+    [attendancePage, setAttendancePage] = useState(1),
+    [attendancePagination, setAttendancePagination] = useState({
+      page: 1,
+      limit: 10,
+      total: 0,
+      totalPages: 0,
+    }),
     [groupFilter, setGroupFilter] = useState(""),
     [from, setFrom] = useState(""),
     [to, setTo] = useState(""),
@@ -198,14 +214,24 @@ export default function Manage({ user }) {
     [path],
   );
   const load = useCallback(async () => {
-    setLoading(true);
+    // Keep the current page mounted during search and pagination requests.
+    // The full loader is only needed when opening a different admin section.
+    if (loadedPathRef.current !== path) setLoading(true);
     try {
       const gr = await api("/groups");
       setGroups(gr.groups || []);
       let endpoint = "";
       if (path === "/admin/groups") endpoint = "/groups";
-      else if (path === "/admin/interns")
-        endpoint = `/admin/interns?q=${encodeURIComponent(search)}${groupFilter ? `&groupId=${groupFilter}` : ""}`;
+      else if (path === "/admin/interns") {
+        const params = new URLSearchParams({
+          q: search,
+          page: String(internPage),
+          limit: "10",
+        });
+
+        if (groupFilter) params.set("groupId", groupFilter);
+        endpoint = `/admin/interns?${params.toString()}`;
+      }
       // else if (path === "/admin/approvals")
       //   endpoint = `/attendance/admin/approvals${groupFilter ? `?groupId=${groupFilter}` : ""}`;
       else if (path === "/admin/approvals") {
@@ -224,9 +250,20 @@ export default function Manage({ user }) {
         }`;
 
         setApprovalError("");
-      } else if (path === "/admin/attendance")
-        endpoint = `/attendance/admin/report?${new URLSearchParams({ ...(groupFilter ? { groupId: groupFilter } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}), ...(sessionFilter ? { sessionNumber: sessionFilter } : {}) })}`;
-      else if (path === "/admin/wallet")
+      } else if (path === "/admin/attendance") {
+        const params = new URLSearchParams({
+          page: String(attendancePage),
+          limit: "10",
+        });
+
+        if (groupFilter) params.set("groupId", groupFilter);
+        if (from) params.set("from", from);
+        if (to) params.set("to", to);
+        if (sessionFilter) params.set("sessionNumber", sessionFilter);
+        if (attendanceSearch.trim()) params.set("q", attendanceSearch.trim());
+
+        endpoint = `/attendance/admin/report?${params.toString()}`;
+      } else if (path === "/admin/wallet")
         endpoint = `/wallet/admin/transactions${groupFilter ? `?groupId=${groupFilter}` : ""}`;
       else if (path === "/admin/promos") endpoint = "/promo-codes";
       else if (path === "/admin/notifications") endpoint = "/notifications";
@@ -270,6 +307,26 @@ export default function Manage({ user }) {
         res.notifications ||
         [];
       setData(Array.isArray(arr) ? arr : []);
+      if (path === "/admin/interns") {
+        setInternPagination(
+          res.pagination || {
+            page: internPage,
+            limit: 10,
+            total: arr.length,
+            totalPages: arr.length ? Math.ceil(arr.length / 10) : 0,
+          },
+        );
+      }
+      if (path === "/admin/attendance") {
+        setAttendancePagination(
+          res.pagination || {
+            page: attendancePage,
+            limit: 10,
+            total: arr.length,
+            totalPages: arr.length ? Math.ceil(arr.length / 10) : 0,
+          },
+        );
+      }
       if (path === "/admin/approvals") {
         setApprovalError("");
       }
@@ -284,10 +341,37 @@ export default function Manage({ user }) {
         );
       }
       setData([]);
+      if (path === "/admin/interns") {
+        setInternPagination({
+          page: internPage,
+          limit: 10,
+          total: 0,
+          totalPages: 0,
+        });
+      }
+      if (path === "/admin/attendance") {
+        setAttendancePagination({
+          page: attendancePage,
+          limit: 10,
+          total: 0,
+          totalPages: 0,
+        });
+      }
     } finally {
+      loadedPathRef.current = path;
       setLoading(false);
     }
-  }, [path, search, groupFilter, from, to, sessionFilter]);
+  }, [
+    path,
+    search,
+    internPage,
+    attendanceSearch,
+    attendancePage,
+    groupFilter,
+    from,
+    to,
+    sessionFilter,
+  ]);
   useEffect(() => {
     load();
   }, [load]);
@@ -2332,13 +2416,19 @@ export default function Manage({ user }) {
             <input
               placeholder="Search name, email, intern ID, phone or domain"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setInternPage(1);
+              }}
             />
           </div>
           <Select
             label="All groups"
             value={groupFilter}
-            onChange={setGroupFilter}
+            onChange={(value) => {
+              setGroupFilter(value);
+              setInternPage(1);
+            }}
             options={groups.map((g) => ({ label: g.name, value: g._id }))}
           />
         </div>
@@ -2427,6 +2517,7 @@ export default function Manage({ user }) {
             </tr>
           ))}
         />
+        <PaginationControls pagination={internPagination} itemLabel="interns" onPageChange={setInternPage} />
         {data.length === 0 && <Empty text="No interns match this search." />}
         {modal === "transfer" && (
           <Modal
@@ -2628,7 +2719,7 @@ export default function Manage({ user }) {
       <div className={styles.page}>
         <Head
           title={title}
-          sub="Filter attendance history by date range, group and session."
+          sub="Search attendance by intern and filter history by date range, group and session."
           action={
             <button className={styles.ghost} onClick={load}>
               <RefreshCw size={15} /> Refresh
@@ -2636,10 +2727,26 @@ export default function Manage({ user }) {
           }
         />
         <div className={styles.filters}>
+          <div className={styles.search}>
+            <Search size={16} />
+            <input
+              type="search"
+              aria-label="Search attendance by intern name, email or intern ID"
+              placeholder="Search by name, email or intern ID"
+              value={attendanceSearch}
+              onChange={(e) => {
+                setAttendanceSearch(e.target.value);
+                setAttendancePage(1);
+              }}
+            />
+          </div>
           <Select
             label="All groups"
             value={groupFilter}
-            onChange={setGroupFilter}
+            onChange={(value) => {
+              setGroupFilter(value);
+              setAttendancePage(1);
+            }}
             options={groups.map((g) => ({ label: g.name, value: g._id }))}
           />
           <label className={styles.dateFilter}>
@@ -2647,7 +2754,10 @@ export default function Manage({ user }) {
             <input
               type="date"
               value={from}
-              onChange={(e) => setFrom(e.target.value)}
+              onChange={(e) => {
+                setFrom(e.target.value);
+                setAttendancePage(1);
+              }}
             />
           </label>
           <label className={styles.dateFilter}>
@@ -2655,13 +2765,19 @@ export default function Manage({ user }) {
             <input
               type="date"
               value={to}
-              onChange={(e) => setTo(e.target.value)}
+              onChange={(e) => {
+                setTo(e.target.value);
+                setAttendancePage(1);
+              }}
             />
           </label>
           <Select
             label="Session"
             value={sessionFilter}
-            onChange={setSessionFilter}
+            onChange={(value) => {
+              setSessionFilter(value);
+              setAttendancePage(1);
+            }}
             options={[
               { label: "Session 1", value: "1" },
               { label: "Session 2", value: "2" },
@@ -2714,6 +2830,7 @@ export default function Manage({ user }) {
             </tr>
           ))}
         />
+        <PaginationControls pagination={attendancePagination} itemLabel="records" onPageChange={setAttendancePage} />
         {data.length === 0 && (
           <Empty text="No records found for the selected filters." />
         )}
@@ -4388,6 +4505,46 @@ function DataTable({ headers, rows }) {
         </thead>
         <tbody>{rows}</tbody>
       </table>
+    </div>
+  );
+}
+function PaginationControls({ pagination, itemLabel, onPageChange }) {
+  const page = Math.max(1, Number(pagination?.page) || 1);
+  const limit = Math.max(1, Number(pagination?.limit) || 10);
+  const total = Math.max(0, Number(pagination?.total) || 0);
+  const totalPages = Math.max(
+    1,
+    Number(pagination?.totalPages) || Math.ceil(total / limit),
+  );
+  const start = total ? (page - 1) * limit + 1 : 0;
+  const end = Math.min(page * limit, total);
+
+  return (
+    <div className={styles.paginationBar}>
+      <span className={styles.paginationSummary}>
+        Showing <b>{start}–{end}</b> of <b>{total}</b> {itemLabel}
+      </span>
+      <div className={styles.paginationActions}>
+        <button
+          type="button"
+          className={styles.paginationButton}
+          onClick={() => onPageChange(Math.max(1, page - 1))}
+          disabled={page <= 1}
+        >
+          Previous
+        </button>
+        <span className={styles.paginationCurrent}>
+          Page {page} of {totalPages}
+        </span>
+        <button
+          type="button"
+          className={styles.paginationButton}
+          onClick={() => onPageChange(Math.min(totalPages, page + 1))}
+          disabled={page >= totalPages || total === 0}
+        >
+          Next
+        </button>
+      </div>
     </div>
   );
 }

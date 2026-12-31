@@ -288,3 +288,65 @@ export async function fetchSessionMailOverview() {
     method: "GET",
   });
 }
+
+
+// Creates an additional project assignment/resend/reminder email template.
+export async function createSessionMailTemplate(payload) {
+  return api("/session-mails/templates/project", {
+    method: "POST",
+    body: payload,
+  });
+}
+
+// =========================================================
+// CUSTOM MAILS — queue-based bulk email + sequential reminders
+// =========================================================
+
+export async function fetchCustomMailTemplates(category = "all") {
+  const query = new URLSearchParams({ category });
+  return api(`/session-mails/custom-mails/templates?${query.toString()}`);
+}
+
+export async function lookupCustomMailRecipients(emails = []) {
+  return api("/session-mails/custom-mails/lookup", {
+    method: "POST",
+    body: { emails },
+  });
+}
+
+export async function createCustomMailTemplate(payload) {
+  return api("/session-mails/custom-mails/templates", {
+    method: "POST",
+    body: payload,
+  });
+}
+
+export async function updateCustomMailTemplate(templateKey, payload) {
+  return api(`/session-mails/custom-mails/templates/${encodeURIComponent(templateKey)}`, {
+    method: "PATCH",
+    body: payload,
+  });
+}
+
+export async function sendCustomMail(payload) {
+  return api("/session-mails/custom-mails/send", {
+    method: "POST",
+    body: payload,
+  });
+}
+
+export async function sendCustomMailTest(payload) {
+  return api("/session-mails/custom-mails/test", {
+    method: "POST",
+    body: payload,
+  });
+}
+
+export async function fetchCustomMailRecipients(params = {}) {
+  const query = new URLSearchParams();
+  query.set("page", String(params.page || 1));
+  query.set("limit", String(params.limit || 20));
+  query.set("status", params.status || "all");
+  if (params.search?.trim()) query.set("search", params.search.trim());
+  return api(`/session-mails/custom-mails/recipients?${query.toString()}`);
+}

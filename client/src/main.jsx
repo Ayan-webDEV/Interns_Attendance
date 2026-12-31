@@ -23,6 +23,7 @@ import LORVerifyPage from "./pages/LORVerify/LORVerifyPage.jsx";
 import AssessmentRequestPage from "./pages/AssessmentRequest/AssessmentRequestPage.jsx";
 import SessionEmailsPage from "./pages/SessionEmails/SessionEmailsPage.jsx";
 import OfferLetterApp from "./pages/OfferLetter/OfferLetterApp.jsx";
+import ProjectAssignerPage from "./pages/Projects/ProjectAssignerPage.jsx";
 
 import "./styles/global.css";
 import CompatibilityErrorPage from "./compatibility/CompatibilityErrorPage";
@@ -347,6 +348,17 @@ function App() {
           element={
             user?.role === "admin" ? (
               <OfferLetterApp />
+            ) : (
+              <Navigate to="/intern/dashboard" replace />
+            )
+          }
+        />
+
+        <Route
+          path="/admin/projects/*"
+          element={
+            user?.role === "admin" ? (
+              <ProjectAssignerPage />
             ) : (
               <Navigate to="/intern/dashboard" replace />
             )

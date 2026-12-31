@@ -2516,3 +2516,66 @@
     min-height: 44px;
   }
 }
+
+
+/* Server-side pagination controls for the intern directory and attendance records. */
+.paginationBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #e4e9e1;
+  border-radius: 10px;
+  background: #fff;
+}
+.paginationSummary {
+  color: #7f8e81;
+  font-size: 9px;
+  line-height: 1.5;
+}
+.paginationSummary b {
+  color: #38523d;
+  font-weight: 700;
+}
+.paginationActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.paginationButton {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid #dfe7dc;
+  border-radius: 8px;
+  background: #fff;
+  color: #48624d;
+  font-size: 9px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+.paginationButton:hover:not(:disabled) {
+  border-color: #b8cfad;
+  background: #f4f8f0;
+}
+.paginationButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+.paginationCurrent {
+  min-width: 76px;
+  color: #708174;
+  font-size: 9px;
+  text-align: center;
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  .paginationBar {
+    align-items: stretch;
+  }
+  .paginationActions {
+    justify-content: space-between;
+  }
+}
