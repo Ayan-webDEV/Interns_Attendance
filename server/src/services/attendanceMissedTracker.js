@@ -1281,15 +1281,12 @@ async function createMissedRecord({
 
   const isManualAdded = intern.offerSentStatus === "manual_admin_addition";
 
-  // const manualAddedReviewNote =
-  //   "AUTO-GENERATED REVIEW ENTRY: This intern was manually added by an administrator. Attendance has not been independently confirmed. Review supporting evidence before approving.";
-
   const manualAddedReviewNote = isManualAdded
     ? `AUTO-GENERATED REVIEW ENTRY: This manually-added intern has a system-generated review placeholder. ${
         scheduledTime
           ? `Assigned queue slot: ${scheduledTime} IST. `
           : "Created by the post-session recovery scan. "
-      }This is not proof of presence. Administrator must verify actual participation using supporting evidence before approving.`
+      }This is a system-generated pending entry and can be approved or rejected through the standard admin attendance workflow.`
     : "";
 
   /*

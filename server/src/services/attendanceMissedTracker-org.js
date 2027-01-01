@@ -1302,6 +1302,10 @@ async function createMissedRecord({
     .lean();
 
   if (existing) {
+    // A submitted attendance request can remain pending after the session
+    // window closes. Do not convert it to missed: it remains eligible for a
+    // later admin approval, even when that approval happens after closing.
+    // Only interns with no attendance row are auto-marked as missed below.
     await synchronizeExistingMissedRecord(intern._id, existing);
 
     return {

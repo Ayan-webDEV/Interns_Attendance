@@ -533,8 +533,8 @@ export default function ApprovalsPage({
           <span className={styles.eyebrow}>VELOOP ADMINISTRATION</span>
           <h1>Attendance approvals</h1>
           <p>
-            Review pending attendance requests and select intern-submitted or
-            auto-generated entries separately or together.
+            Review and approve pending attendance requests. Requests can still
+            be approved after their session window closes.
           </p>
         </div>
 
@@ -667,10 +667,10 @@ export default function ApprovalsPage({
             className={styles.approveAllButton}
             disabled={!approvalGroup || !safeApprovals.length || busy}
             onClick={() => approveSelected?.(true)}
-            title="Bulk approval excludes auto-generated manual-addition review entries."
+            title="Approves every pending request in this group and selected session. System-generated review entries require an evidence note."
           >
             <CheckCircle2 size={16} />
-            Approve regular requests in group
+            Approve all pending in group
           </button>
         </div>
       </section>
@@ -693,9 +693,10 @@ export default function ApprovalsPage({
             {/* <strong>Auto-generated review entries need verification</strong> */}
             <p style={{ margin: "4px 0 0" }}>
               These entries are created by the system for manually added
-              interns. They do not establish that the intern was present. Select
-              them individually, verify real participation, and provide an
-              evidence note when approving.
+              interns. They do not establish that the intern was present. You
+              can approve them after verifying actual participation; the system
+              will ask for an evidence note before approving selected entries
+              or using “Approve all pending in group”.
             </p>
           </div>
         </div>

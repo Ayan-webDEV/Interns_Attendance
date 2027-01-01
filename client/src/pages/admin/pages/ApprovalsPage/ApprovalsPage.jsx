@@ -667,7 +667,7 @@ export default function ApprovalsPage({
             className={styles.approveAllButton}
             disabled={!approvalGroup || !safeApprovals.length || busy}
             onClick={() => approveSelected?.(true)}
-            title="Approves every pending request in this group and selected session. System-generated review entries require an evidence note."
+            title="Approves every pending request in this group and selected session, including system-generated entries."
           >
             <CheckCircle2 size={16} />
             Approve all pending in group
@@ -692,11 +692,11 @@ export default function ApprovalsPage({
           <div>
             {/* <strong>Auto-generated review entries need verification</strong> */}
             <p style={{ margin: "4px 0 0" }}>
-              These entries are created by the system for manually added
-              interns. They do not establish that the intern was present. You
-              can approve them after verifying actual participation; the system
-              will ask for an evidence note before approving selected entries
-              or using “Approve all pending in group”.
+              These entries are created automatically for manually added
+              interns. They appear in the same pending queue as regular
+              attendance requests and can be approved or rejected using the
+              standard admin actions. Approval remains available after the
+              session window closes.
             </p>
           </div>
         </div>
