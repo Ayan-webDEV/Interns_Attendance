@@ -3328,6 +3328,102 @@ async function getSentOffersByEmails(rawEmails) {
   });
 }
 
+async function getLatestSentOffersByEmails(rawEmails) {
+  if (!internsCollection) {
+    throw new Error("Offer Letter database is not connected.");
+  }
+
+  const emails = [...new Set(
+    (Array.isArray(rawEmails) ? rawEmails : [rawEmails])
+      .map((value) => String(value || "").trim().toLowerCase())
+      .filter((value) => /^\S+@\S+\.\S+$/.test(value)),
+  )];
+  if (!emails.length) return [];
+
+  const sentFilter = {
+    offerSent: true,
+    $or: [{ offerStatus: "sent" }, { offerStatus: { $exists: false } }],
+  };
+
+  // An email can have historical sent offer records. Choose the newest
+  // record deterministically instead of returning a 409 for one recipient.
+  const emailMatches = await internsCollection
+    .find(
+      { ...sentFilter, email: { $in: emails } },
+      {
+        collation: { locale: "en", strength: 2 },
+        projection: { internId: 1, email: 1, offerSentAt: 1, issueDate: 1, updatedAt: 1, createdAt: 1 },
+      },
+    )
+    .sort({ offerSentAt: -1, issueDate: -1, updatedAt: -1, createdAt: -1, _id: -1 })
+    .toArray();
+
+  const latestByEmail = new Map();
+  for (const record of emailMatches) {
+    const key = String(record.email || "").trim().toLowerCase();
+    if (key && !latestByEmail.has(key) && record.internId) latestByEmail.set(key, record);
+  }
+
+  const emailInternPairs = [...latestByEmail.entries()].map(([email, record]) => ({
+    email,
+    internId: String(record.internId || "").trim(),
+  })).filter((pair) => pair.internId);
+  const internMatches = emailInternPairs.length
+    ? await internsCollection
+        .find(
+          {
+            offerSent: true,
+            $and: [
+              { $or: [{ offerStatus: "sent" }, { offerStatus: { $exists: false } }] },
+              { $or: emailInternPairs },
+            ],
+          },
+          {
+            collation: { locale: "en", strength: 2 },
+            projection: {
+              internId: 1, name: 1, email: 1, mode: 1, duration: 1,
+              offerSentAt: 1, issueDate: 1, updatedAt: 1, createdAt: 1,
+            },
+          },
+        )
+        .sort({ offerSentAt: -1, issueDate: -1, updatedAt: -1, createdAt: -1, _id: -1 })
+        .toArray()
+    : [];
+
+  const latestByEmailAndInternId = new Map();
+  for (const record of internMatches) {
+    const emailKey = String(record.email || "").trim().toLowerCase();
+    const internIdKey = String(record.internId || "").trim();
+    const key = `${emailKey}|${internIdKey}`;
+    if (emailKey && internIdKey && !latestByEmailAndInternId.has(key)) {
+      latestByEmailAndInternId.set(key, record);
+    }
+  }
+
+  return emails.map((email) => {
+    const emailRecord = latestByEmail.get(email);
+    if (!emailRecord) return { email, offer: null };
+
+    // Fetch only the allowed personal details using this email's resolved Intern ID.
+    const internId = String(emailRecord.internId || "").trim();
+    const detail = latestByEmailAndInternId.get(`${email}|${internId}`);
+    if (!detail) return { email, offer: null };
+
+    return {
+      email,
+      offer: {
+        email: String(detail.email || email).trim().toLowerCase(),
+        name: String(detail.name || "").trim(),
+        internId: String(detail.internId || "").trim(),
+        mode: detail.mode ?? "",
+        duration: detail.duration ?? "",
+        offerSent: true,
+        offerStatus: "sent",
+      },
+    };
+  });
+}
+
 async function getSentOfferByEmail(rawEmail) {
   const result = await getSentOffersByEmails([rawEmail]);
   if (!result.length) return null;
@@ -3350,5 +3446,6 @@ module.exports = {
   getSentOfferByInternId,
   getSentOfferByEmail,
   getSentOffersByEmails,
+  getLatestSentOffersByEmails,
   setOfferSentHook,
 };

@@ -427,16 +427,64 @@ function isDuplicateKeyError(error) {
   return error?.code === 11000 || error?.code === 11001;
 }
 
-async function isInternIdOccupied(internId) {
-  const [existingIntern, existingReservation] = await Promise.all([
-    internsCollection.findOne({ internId }, { projection: { _id: 1 } }),
-    offerIdReservationsCollection.findOne(
-      { internId },
-      { projection: { _id: 1, status: 1 } },
-    ),
-  ]);
+function getInternIdLookupValues(internId) {
+  const normalized = normalizeOfferInternId(internId);
+  const values = new Set([normalized]);
+  const match = normalized.match(/^VLRINT(\d{4})(\d{5})$/);
 
-  return Boolean(existingIntern || existingReservation);
+  // Older records may contain the former four-digit sequence format.
+  // Treat that legacy value and its canonical five-digit form as the same ID.
+  if (match && match[2].startsWith("0")) {
+    values.add(`VLRINT${match[1]}${match[2].slice(1)}`);
+  }
+
+  return [...values];
+}
+
+async function findRegisteredUserByInternId(internId) {
+  // Offer letters live on a separate MongoDB connection. Registration lives
+  // on Mongoose's default connection, so the offer allocator must consult the
+  // main application's users collection before releasing or assigning an ID.
+  const mainConnection = mongoose.connection;
+  if (mainConnection.readyState !== 1 || !mainConnection.db) {
+    // Fail closed: never issue an ID when registered-account occupancy cannot
+    // be checked reliably.
+    throw new Error(
+      "The main attendance database is unavailable; Intern ID allocation is paused to prevent duplicate registered accounts.",
+    );
+  }
+
+  const userCollectionName =
+    mongoose.models.User?.collection?.collectionName || "users";
+
+  return mainConnection.db.collection(userCollectionName).findOne(
+    { internId: { $in: getInternIdLookupValues(internId) } },
+    { projection: { _id: 1, internId: 1 } },
+  );
+}
+
+async function isInternIdOccupied(internId) {
+  const lookupValues = getInternIdLookupValues(internId);
+  const [existingIntern, existingReservation, registeredUser] =
+    await Promise.all([
+      internsCollection.findOne(
+        { internId: { $in: lookupValues } },
+        { projection: { _id: 1, internId: 1 } },
+      ),
+      offerIdReservationsCollection.findOne(
+        { internId: { $in: lookupValues } },
+        { projection: { _id: 1, status: 1, internId: 1 } },
+      ),
+      findRegisteredUserByInternId(internId),
+    ]);
+
+  if (registeredUser) {
+    console.warn(
+      `[OfferLetter] Keeping ${internId} unavailable because it belongs to a registered account (${registeredUser.internId}).`,
+    );
+  }
+
+  return Boolean(existingIntern || existingReservation || registeredUser);
 }
 
 /**
@@ -2623,7 +2671,7 @@ router.delete("/interns/:internId", requireAdmin, async (req, res) => {
         ok: true,
         idReleased: false,
         message:
-          "Intern deleted, but the ID could not be released because an active reservation still exists.",
+          "Offer record deleted, but the Intern ID was retained because it is still linked to a registered account or an active draft reservation.",
       });
     }
 
@@ -2735,20 +2783,23 @@ router.put("/admin/offer-sequence", requireAdmin, async (req, res) => {
     }
 
     // Never configure an ID that is already sent or actively reserved.
-    const [alreadyExists, alreadyReserved, releasedEntry] = await Promise.all([
-      internsCollection.findOne(
-        { internId: submittedId },
-        { projection: { _id: 1 } },
-      ),
-      offerIdReservationsCollection.findOne(
-        { internId: submittedId },
-        { projection: { _id: 1 } },
-      ),
-      releasedInternIdsCollection.findOne(
-        { internId: submittedId },
-        { projection: { _id: 1 } },
-      ),
-    ]);
+    const lookupValues = getInternIdLookupValues(submittedId);
+    const [alreadyExists, alreadyReserved, alreadyRegistered, releasedEntry] =
+      await Promise.all([
+        internsCollection.findOne(
+          { internId: { $in: lookupValues } },
+          { projection: { _id: 1 } },
+        ),
+        offerIdReservationsCollection.findOne(
+          { internId: { $in: lookupValues } },
+          { projection: { _id: 1 } },
+        ),
+        findRegisteredUserByInternId(submittedId),
+        releasedInternIdsCollection.findOne(
+          { internId: submittedId },
+          { projection: { _id: 1 } },
+        ),
+      ]);
 
     if (alreadyExists) {
       return sendJson(res, 409, {
@@ -2759,6 +2810,12 @@ router.put("/admin/offer-sequence", requireAdmin, async (req, res) => {
     if (alreadyReserved) {
       return sendJson(res, 409, {
         message: `${submittedId} is currently reserved by an unsent offer draft. Discard that draft or wait for its reservation to expire.`,
+      });
+    }
+
+    if (alreadyRegistered) {
+      return sendJson(res, 409, {
+        message: `${submittedId} already belongs to a registered intern account. Registered Intern IDs cannot be reused.`,
       });
     }
 
