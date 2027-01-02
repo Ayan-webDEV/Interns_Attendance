@@ -129,7 +129,7 @@ export default function AutomationSettings() {
           <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-brand-700">Offer letter identity</p>
           <h2 className="mt-1 text-xl font-bold tracking-tight text-ink">Intern ID sequence</h2>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-ink-600">
-            Set the next sequence value. Released IDs from discarded unsent offers are reused before a new sequence number is allocated.
+            Set the exact next Intern ID. The selected ID must be unassigned; after saving, new offers start from that ID and continue forward. Released draft IDs remain available after the configured sequence is exhausted.
           </p>
         </div>
 

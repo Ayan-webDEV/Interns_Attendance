@@ -432,8 +432,8 @@ function getInternIdLookupValues(internId) {
   const values = new Set([normalized]);
   const match = normalized.match(/^VLRINT(\d{4})(\d{5})$/);
 
-  // Older records may contain the former four-digit sequence format.
-  // Treat that legacy value and its canonical five-digit form as the same ID.
+  // Older records may contain a four-digit sequence. Treat that legacy value
+  // and its canonical five-digit form as the same Intern ID.
   if (match && match[2].startsWith("0")) {
     values.add(`VLRINT${match[1]}${match[2].slice(1)}`);
   }
@@ -442,13 +442,14 @@ function getInternIdLookupValues(internId) {
 }
 
 async function findRegisteredUserByInternId(internId) {
-  // Offer letters live on a separate MongoDB connection. Registration lives
-  // on Mongoose's default connection, so the offer allocator must consult the
-  // main application's users collection before releasing or assigning an ID.
+  // The Offer Letter database uses a separate connection. Registered intern
+  // accounts live in the main Attendance database, which is connected before
+  // connectOfferMongoDB() is called from server startup.
   const mainConnection = mongoose.connection;
+
   if (mainConnection.readyState !== 1 || !mainConnection.db) {
-    // Fail closed: never issue an ID when registered-account occupancy cannot
-    // be checked reliably.
+    // Fail closed: never allocate an ID if registered-account occupancy
+    // cannot be checked reliably.
     throw new Error(
       "The main attendance database is unavailable; Intern ID allocation is paused to prevent duplicate registered accounts.",
     );
@@ -469,20 +470,14 @@ async function isInternIdOccupied(internId) {
     await Promise.all([
       internsCollection.findOne(
         { internId: { $in: lookupValues } },
-        { projection: { _id: 1, internId: 1 } },
+        { projection: { _id: 1 } },
       ),
       offerIdReservationsCollection.findOne(
         { internId: { $in: lookupValues } },
-        { projection: { _id: 1, status: 1, internId: 1 } },
+        { projection: { _id: 1, status: 1 } },
       ),
       findRegisteredUserByInternId(internId),
     ]);
-
-  if (registeredUser) {
-    console.warn(
-      `[OfferLetter] Keeping ${internId} unavailable because it belongs to a registered account (${registeredUser.internId}).`,
-    );
-  }
 
   return Boolean(existingIntern || existingReservation || registeredUser);
 }
@@ -582,30 +577,51 @@ async function releaseInternId(internId) {
 }
 
 /**
- * Allocate AND reserve in one operation boundary. Released IDs are tried
- * first. The unique index on offerIdReservations.internId protects against
- * concurrent requests and stale sequence counters.
+ * Allocate and reserve an Intern ID. An explicit Admin sequence reset takes
+ * priority; otherwise the existing released-ID reuse behaviour is preserved.
+ * The unique reservation index remains the final concurrency guard.
  */
+async function takeReleasedInternId() {
+  const releasedResult = await releasedInternIdsCollection.findOneAndDelete(
+    {},
+    { sort: { year: 1, sequence: 1 } },
+  );
+  return releasedResult?.value ?? releasedResult;
+}
+
 async function allocateInternId({ tokenHash, now, expiresAt }) {
   for (let attempt = 0; attempt < 250; attempt += 1) {
-    const releasedResult = await releasedInternIdsCollection.findOneAndDelete(
-      {},
-      { sort: { year: 1, sequence: 1 } },
+    const sequenceConfig = await countersCollection.findOne(
+      { _id: "activeInternIdSequence" },
+      { projection: { year: 1, lastNumber: 1, preferConfiguredSequence: 1 } },
     );
-    const released = releasedResult?.value ?? releasedResult;
 
-    let internId = released?.internId
-      ? normalizeOfferInternId(released.internId)
-      : null;
+    const preferConfiguredSequence =
+      Boolean(sequenceConfig?.preferConfiguredSequence) &&
+      Number(sequenceConfig?.lastNumber) < 99999;
 
-    if (internId) {
-      // A released-pool entry can be stale after a manual settings change or
-      // an older interrupted request. Never reclaim a currently occupied ID.
-      if (await isInternIdOccupied(internId)) {
+    let released = null;
+    let internId = null;
+
+    // A manually saved sequence must take precedence over older released IDs.
+    // This guarantees that the first new offer starts at the exact ID selected
+    // in Admin Settings and then continues incrementing from that point.
+    if (preferConfiguredSequence) {
+      internId = await generateNextInternId();
+    } else {
+      released = await takeReleasedInternId();
+      internId = released?.internId
+        ? normalizeOfferInternId(released.internId)
+        : null;
+
+      if (internId && (await isInternIdOccupied(internId))) {
+        // Stale released entries are discarded, never reassigned.
         continue;
       }
-    } else {
-      internId = await generateNextInternId();
+
+      if (!internId) {
+        internId = await generateNextInternId();
+      }
     }
 
     try {
@@ -620,8 +636,9 @@ async function allocateInternId({ tokenHash, now, expiresAt }) {
       return internId;
     } catch (error) {
       if (isDuplicateKeyError(error)) {
-        // The ID is already reserved by another request. Do NOT add it back
-        // to releasedInternIds; that could let a second request steal it.
+        // The unique reservation index is the final concurrency guard. The
+        // next attempt advances the configured sequence or tries another
+        // released ID without making the conflicting ID reusable again.
         console.warn(
           `[OfferLetter] Reservation collision for ${internId}; retrying with another ID.`,
         );
@@ -629,7 +646,7 @@ async function allocateInternId({ tokenHash, now, expiresAt }) {
       }
 
       // If a released ID could not be claimed due to a transient database
-      // error, put it back only if it remains genuinely unused.
+      // error, put it back only when it is still genuinely unused.
       if (released?.internId) {
         await releaseInternId(internId).catch(() => {});
       }
@@ -672,32 +689,41 @@ async function cleanupExpiredOfferReservations(now = new Date()) {
 async function getNextAvailableInternIdPreview() {
   await cleanupExpiredOfferReservations();
 
-  const reusableEntries = await releasedInternIdsCollection
-    .find({})
-    .sort({ year: 1, sequence: 1 })
-    .limit(250)
-    .toArray();
-
-  for (const entry of reusableEntries) {
-    const internId = normalizeOfferInternId(entry.internId);
-    if (await isInternIdOccupied(internId)) {
-      await releasedInternIdsCollection.deleteOne({ internId });
-      continue;
-    }
-
-    return {
-      configured: true,
-      exhausted: false,
-      nextInternId: internId,
-      reusable: true,
-      year: Number(entry.year),
-      nextNumber: Number(entry.sequence),
-    };
-  }
-
   const config = await countersCollection.findOne({
     _id: "activeInternIdSequence",
   });
+
+  const sequenceHasPriority =
+    Boolean(config?.preferConfiguredSequence) &&
+    Number(config?.lastNumber) < 99999;
+
+  // Released IDs keep their existing priority unless an administrator has
+  // explicitly reset the sequence. After a manual reset, show and allocate
+  // from the configured sequence first.
+  if (!sequenceHasPriority) {
+    const reusableEntries = await releasedInternIdsCollection
+      .find({})
+      .sort({ year: 1, sequence: 1 })
+      .limit(250)
+      .toArray();
+
+    for (const entry of reusableEntries) {
+      const internId = normalizeOfferInternId(entry.internId);
+      if (await isInternIdOccupied(internId)) {
+        await releasedInternIdsCollection.deleteOne({ internId });
+        continue;
+      }
+
+      return {
+        configured: true,
+        exhausted: false,
+        nextInternId: internId,
+        reusable: true,
+        year: Number(entry.year),
+        nextNumber: Number(entry.sequence),
+      };
+    }
+  }
 
   if (!config) {
     return {
@@ -2671,7 +2697,7 @@ router.delete("/interns/:internId", requireAdmin, async (req, res) => {
         ok: true,
         idReleased: false,
         message:
-          "Offer record deleted, but the Intern ID was retained because it is still linked to a registered account or an active draft reservation.",
+          "Intern deleted, but the ID could not be released because an active reservation still exists.",
       });
     }
 
@@ -2713,39 +2739,6 @@ router.get("/admin/offer-sequence", requireAdmin, async (req, res) => {
   }
 });
 
-// router.put("/admin/offer-sequence", requireAdmin, async (req, res) => {
-//   const year = new Date().getFullYear();
-//   const nextNumber = Number(req.body?.nextNumber);
-//   if (!Number.isInteger(nextNumber) || nextNumber < 1 || nextNumber > 99999)
-//     return sendJson(res, 400, {
-//       message: "Next sequence must be between 1 and 99999.",
-//     });
-//   const candidateId = `VLRINT${year}${String(nextNumber).padStart(5, "0")}`;
-//   if (
-//     await internsCollection.findOne(
-//       { internId: candidateId },
-//       { projection: { _id: 1 } },
-//     )
-//   ) {
-//     return sendJson(res, 409, {
-//       message: `The selected sequence is already assigned (${candidateId}). Choose a higher number.`,
-//     });
-//   }
-//   await countersCollection.updateOne(
-//     { _id: "internId", year },
-//     {
-//       $set: { lastNumber: nextNumber - 1, updatedAt: new Date() },
-//       $setOnInsert: { year },
-//     },
-//     { upsert: true },
-//   );
-//   return sendJson(res, 200, {
-//     ok: true,
-//     nextNumber,
-//     nextInternId: `VLRINT${year}${String(nextNumber).padStart(5, "0")}`,
-//   });
-// });
-
 router.put("/admin/offer-sequence", requireAdmin, async (req, res) => {
   if (!requireDatabase(res)) return;
 
@@ -2755,14 +2748,14 @@ router.put("/admin/offer-sequence", requireAdmin, async (req, res) => {
     )
       .trim()
       .toUpperCase()
-      .replace(/\s+/g, "");
+      .replace(/[\s_-]+/g, "");
 
     // Required format: VLRINT + 4-digit year + 5-digit sequence.
     const match = submittedId.match(/^VLRINT(\d{4})(\d{5})$/);
 
     if (!match) {
       return sendJson(res, 400, {
-        message: "Enter a valid Intern ID, for example VLRINT202603826.",
+        message: "Enter a valid Intern ID, for example VLRINT202700001.",
       });
     }
 
@@ -2782,84 +2775,48 @@ router.put("/admin/offer-sequence", requireAdmin, async (req, res) => {
       });
     }
 
-    // Never configure an ID that is already sent or actively reserved.
-    const lookupValues = getInternIdLookupValues(submittedId);
-    const [alreadyExists, alreadyReserved, alreadyRegistered, releasedEntry] =
-      await Promise.all([
-        internsCollection.findOne(
-          { internId: { $in: lookupValues } },
-          { projection: { _id: 1 } },
-        ),
-        offerIdReservationsCollection.findOne(
-          { internId: { $in: lookupValues } },
-          { projection: { _id: 1 } },
-        ),
-        findRegisteredUserByInternId(submittedId),
-        releasedInternIdsCollection.findOne(
-          { internId: submittedId },
-          { projection: { _id: 1 } },
-        ),
-      ]);
+    // Clear any expired draft reservations before checking occupancy.
+    await cleanupExpiredOfferReservations();
 
-    if (alreadyExists) {
+    // A manual reset is allowed in either direction, including a new year,
+    // but the exact starting ID must be completely unassigned. The shared
+    // occupancy helper checks sent/draft Offer Letter records, active draft
+    // reservations, and registered Users in the main Attendance database.
+    if (await isInternIdOccupied(submittedId)) {
       return sendJson(res, 409, {
-        message: `${submittedId} is already assigned to a sent offer. Choose another ID.`,
+        message: `${submittedId} is already assigned or reserved. Choose an Intern ID that is not assigned to anyone.`,
       });
     }
 
-    if (alreadyReserved) {
-      return sendJson(res, 409, {
-        message: `${submittedId} is currently reserved by an unsent offer draft. Discard that draft or wait for its reservation to expire.`,
-      });
-    }
-
-    if (alreadyRegistered) {
-      return sendJson(res, 409, {
-        message: `${submittedId} already belongs to a registered intern account. Registered Intern IDs cannot be reused.`,
-      });
-    }
-
-    // A released ID is already in the reusable pool. Confirming it in
-    // Settings must not move the monotonic sequence counter backwards.
-    if (!releasedEntry) {
-      const currentConfig = await countersCollection.findOne({
-        _id: "activeInternIdSequence",
-      });
-
-      if (
-        currentConfig &&
-        Number(currentConfig.year) === year &&
-        nextNumber <= Number(currentConfig.lastNumber || 0)
-      ) {
-        return sendJson(res, 409, {
-          message:
-            "This sequence value has already been passed. Only an explicitly released unsent ID can be reused; otherwise choose a higher available ID.",
-        });
-      }
-
-      await countersCollection.updateOne(
-        { _id: "activeInternIdSequence" },
-        {
-          $set: {
-            year,
-            lastNumber: nextNumber - 1,
-            updatedAt: new Date(),
-          },
-          $setOnInsert: {
-            createdAt: new Date(),
-          },
+    // Reset the counter to one before the requested ID. The preference flag
+    // ensures old released IDs cannot override this explicit admin choice.
+    await countersCollection.updateOne(
+      { _id: "activeInternIdSequence" },
+      {
+        $set: {
+          year,
+          lastNumber: nextNumber - 1,
+          preferConfiguredSequence: true,
+          manuallyConfiguredAt: new Date(),
+          updatedAt: new Date(),
         },
-        { upsert: true },
-      );
-    }
+        $setOnInsert: {
+          createdAt: new Date(),
+        },
+      },
+      { upsert: true },
+    );
+
+    // If the selected value was previously released, remove that pool entry:
+    // it is now governed by the configured sequential counter instead.
+    await releasedInternIdsCollection.deleteOne({ internId: submittedId });
 
     return sendJson(res, 200, {
       ok: true,
       configured: true,
-      message: releasedEntry
-        ? "Released Intern ID confirmed as the next available ID. The sequence counter was not moved backwards."
-        : "Intern ID sequence updated successfully.",
-      reusable: Boolean(releasedEntry),
+      message: `Intern ID sequence reset successfully. The next generated offer will start from ${submittedId} and continue forward.`,
+      reusable: false,
+      sequencePriority: true,
       year,
       lastNumber: nextNumber - 1,
       nextNumber,
@@ -2867,9 +2824,9 @@ router.put("/admin/offer-sequence", requireAdmin, async (req, res) => {
     });
   } catch (error) {
     console.error("UPDATE INTERN ID SEQUENCE ERROR:", error);
-
     return sendJson(res, 500, {
-      message: "Could not update Intern ID sequence.",
+      message:
+        error?.message || "Could not update Intern ID sequence. Please try again.",
     });
   }
 });
