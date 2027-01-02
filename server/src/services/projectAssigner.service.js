@@ -675,6 +675,10 @@ export async function assignProjectsToGroup({
     group: new mongoose.Types.ObjectId(groupId),
     registrationComplete: true,
     status: "active",
+    // Manually added accounts are not eligible for automatic project assignment.
+    // Keep this server-side so Assign All and stale Assign Selected requests
+    // both enforce the same eligibility rule.
+    offerSentStatus: { $ne: "manual_admin_addition" },
   };
   if (mode === "selected") {
     const ids = [...new Set(userIds.map(String))];
@@ -699,7 +703,7 @@ export async function assignProjectsToGroup({
     .lean();
   if (!interns.length)
     throw Object.assign(
-      new Error("No active registered or manually added interns were found in this group."),
+      new Error("No eligible registered interns were found in this group."),
       { status: 400 },
     );
   if (
@@ -708,7 +712,7 @@ export async function assignProjectsToGroup({
   ) {
     throw Object.assign(
       new Error(
-        "One or more selected interns are not active members of this group. Manually added interns are also eligible.",
+        "One or more selected interns are not eligible registered members of this group. Manually added accounts cannot receive automatic project assignments.",
       ),
       { status: 400 },
     );
@@ -728,7 +732,6 @@ export async function assignProjectsToGroup({
       email: intern.email,
       name: intern.name,
       domain: intern.domain,
-      isManuallyAdded: intern.offerSentStatus === "manual_admin_addition",
       ...result,
     });
   }
@@ -837,15 +840,14 @@ export async function findEligibleGroupInterns(groupId) {
     group: groupId,
     registrationComplete: true,
     status: "active",
+    // Only normally registered interns can appear in the picker.
+    offerSentStatus: { $ne: "manual_admin_addition" },
   })
-    .select("_id name email internId badge domain offerSentStatus")
+    .select("_id name email internId badge domain")
     .sort({ domain: 1, name: 1, _id: 1 })
     .lean();
 
-  return interns.map((intern) => ({
-    ...intern,
-    isManuallyAdded: intern.offerSentStatus === "manual_admin_addition",
-  }));
+  return interns;
 }
 
 export async function calculateAttendancePercentages(internObjectIds = []) {

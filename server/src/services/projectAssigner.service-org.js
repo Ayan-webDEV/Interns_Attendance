@@ -25,10 +25,15 @@ const clean = (value) => String(value ?? "").trim();
 const emailKey = (value) => clean(value).toLowerCase();
 
 export function normalizeProjectDomain(value) {
-  return clean(value)
+  const normalized = clean(value)
     .replace(/\s+intern$/i, "")
     .replace(/\s+/g, " ")
     .toLocaleLowerCase("en-IN");
+  const aliases = {
+    "ui/ux design": "ui/ux designer",
+    "data analytics": "data analysis",
+  };
+  return aliases[normalized] || normalized;
 }
 
 export function toDateOnly(value) {
@@ -449,7 +454,7 @@ async function assignmentSnapshot({
     latestTemplateKey: "pending",
   });
   // Manual assignments increment usage here. Automatic allocation reserves the
-  // selected project atomically in chooseLeastUsedProject() before this snapshot.
+  // sequential domain cursor and project usage before this snapshot.
   if (trackProjectUsage) {
     await getProjectModels().Project.updateOne(
       { _id: project._id },
@@ -459,28 +464,88 @@ async function assignmentSnapshot({
   return assignment;
 }
 
-async function chooseLeastUsedProject(domainId) {
-  const { Project } = getProjectModels();
-  const projects = await Project.find({ domainId, isActive: true })
-    .sort({ projectId: 1 })
-    .lean();
-  if (!projects.length) return null;
-  const minimum = Math.min(
-    ...projects.map((item) => Number(item.assignmentsCount || 0)),
+async function chooseNextSequentialProject(domainId) {
+  const { Project, ProjectDomain, ProjectAssignment } = getProjectModels();
+  const allProjects = await Project.find({ domainId }).lean();
+  const sortByProjectNumber = (left, right) => {
+    const leftNumber = Number(String(left.projectId || "").match(/(\d+)$/)?.[1] || 0);
+    const rightNumber = Number(String(right.projectId || "").match(/(\d+)$/)?.[1] || 0);
+    return leftNumber - rightNumber || String(left.projectId).localeCompare(String(right.projectId));
+  };
+  allProjects.sort(sortByProjectNumber);
+  const activeProjects = allProjects.filter((project) => project.isActive);
+  if (!activeProjects.length) return null;
+
+  // Compare-and-set the last project pointer. This keeps the allocation
+  // sequence continuous for each domain, supports wraparound, and prevents
+  // parallel Assign All / Assign Selected requests from reserving the same
+  // project sequence position.
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    const domainState = await ProjectDomain.findById(domainId)
+      .select("lastAssignedProjectId")
+      .lean();
+    if (!domainState) return null;
+
+    let previousProjectId = domainState.lastAssignedProjectId || null;
+
+    // Existing domains do not have a pointer yet. Seed it from the most recent
+    // assignment so the first automatic batch continues after prior manual or
+    // automatic assignments instead of unexpectedly restarting at project 001.
+    if (!previousProjectId) {
+      const latestAssignment = await ProjectAssignment.findOne({ domainId })
+        .sort({ createdAt: -1, _id: -1 })
+        .select("projectId")
+        .lean();
+      if (latestAssignment?.projectId) {
+        await ProjectDomain.updateOne(
+          { _id: domainId, lastAssignedProjectId: null },
+          { $set: { lastAssignedProjectId: latestAssignment.projectId } },
+        );
+        // Read the pointer again; another request may have initialized it.
+        continue;
+      }
+    }
+
+    let nextProject = activeProjects[0];
+    if (previousProjectId) {
+      const previousIndex = allProjects.findIndex(
+        (project) => String(project.projectId) === String(previousProjectId),
+      );
+      if (previousIndex >= 0) {
+        for (let step = 1; step <= allProjects.length; step += 1) {
+          const candidate = allProjects[(previousIndex + step) % allProjects.length];
+          if (candidate?.isActive) {
+            nextProject = candidate;
+            break;
+          }
+        }
+      }
+    }
+
+    const pointerFilter = previousProjectId
+      ? { _id: domainId, lastAssignedProjectId: previousProjectId }
+      : { _id: domainId, lastAssignedProjectId: null };
+    const reserved = await ProjectDomain.findOneAndUpdate(
+      pointerFilter,
+      { $set: { lastAssignedProjectId: nextProject.projectId } },
+      { new: true },
+    )
+      .select("_id")
+      .lean();
+
+    if (!reserved) continue;
+
+    await Project.updateOne(
+      { _id: nextProject._id, isActive: true },
+      { $inc: { assignmentsCount: 1 } },
+    );
+    return nextProject;
+  }
+
+  throw Object.assign(
+    new Error("Could not reserve the next project in this domain sequence. Please retry the group assignment."),
+    { status: 409, code: "PROJECT_SEQUENCE_CONFLICT" },
   );
-  const candidates = projects.filter(
-    (item) => Number(item.assignmentsCount || 0) === minimum,
-  );
-  const chosen = await Project.findOneAndUpdate(
-    {
-      _id: { $in: candidates.map((item) => item._id) },
-      assignmentsCount: minimum,
-    },
-    { $inc: { assignmentsCount: 1 } },
-    { new: true, sort: { projectId: 1 } },
-  ).lean();
-  if (chosen) return chosen;
-  return chooseLeastUsedProject(domainId);
 }
 
 // Snapshot + allocation variant for auto assignment: allocate count atomically first.
@@ -502,7 +567,7 @@ async function createAutoAssignment({
       skipped: true,
       reason: `No project domain configured for ${intern.domain || "this intern"}.`,
     };
-  const project = await chooseLeastUsedProject(domain._id);
+  const project = await chooseNextSequentialProject(domain._id);
   if (!project)
     return {
       skipped: true,
@@ -553,7 +618,7 @@ export async function createProjectAssignment({
   source = "manual",
   actorId,
 }) {
-  const { ProjectAssignment } = getProjectModels();
+  const { ProjectAssignment, ProjectDomain } = getProjectModels();
   const normalizedInternDomain = normalizeProjectDomain(intern.domain);
   const normalizedProjectDomain = normalizeProjectDomain(project.domainName);
   if (
@@ -575,6 +640,10 @@ export async function createProjectAssignment({
     source,
   });
   try {
+    await ProjectDomain.updateOne(
+      { _id: project.domainId },
+      { $set: { lastAssignedProjectId: project.projectId } },
+    );
     const queued = await enqueueAssignmentMail(
       assignment,
       "project_assignment",
@@ -606,12 +675,11 @@ export async function assignProjectsToGroup({
     group: new mongoose.Types.ObjectId(groupId),
     registrationComplete: true,
     status: "active",
-    offerSentStatus: { $ne: "manual_admin_addition" },
   };
   if (mode === "selected") {
     const ids = [...new Set(userIds.map(String))];
     if (!ids.length || ids.some((id) => !mongoose.isValidObjectId(id))) {
-      throw Object.assign(new Error("Select at least one registered intern."), {
+      throw Object.assign(new Error("Select at least one active intern."), {
         status: 400,
       });
     }
@@ -627,11 +695,11 @@ export async function assignProjectsToGroup({
     .select(
       "name email internId badge domain group registrationComplete offerSentStatus whatsappGroupCode",
     )
-    .sort({ name: 1 })
+    .sort({ domain: 1, name: 1, _id: 1 })
     .lean();
   if (!interns.length)
     throw Object.assign(
-      new Error("No eligible registered interns were found in this group."),
+      new Error("No active registered or manually added interns were found in this group."),
       { status: 400 },
     );
   if (
@@ -640,7 +708,7 @@ export async function assignProjectsToGroup({
   ) {
     throw Object.assign(
       new Error(
-        "One or more selected interns are not eligible members of this group.",
+        "One or more selected interns are not active members of this group. Manually added interns are also eligible.",
       ),
       { status: 400 },
     );
@@ -655,7 +723,14 @@ export async function assignProjectsToGroup({
       source: mode === "all" ? "group_all" : "group_selected",
       groupBatchId,
     });
-    results.push({ internId: intern.internId, email: intern.email, ...result });
+    results.push({
+      internId: intern.internId,
+      email: intern.email,
+      name: intern.name,
+      domain: intern.domain,
+      isManuallyAdded: intern.offerSentStatus === "manual_admin_addition",
+      ...result,
+    });
   }
   return {
     group: {
@@ -757,16 +832,20 @@ export async function resendProjectAssignment(assignmentId) {
 }
 
 export async function findEligibleGroupInterns(groupId) {
-  return User.find({
+  const interns = await User.find({
     role: "intern",
     group: groupId,
     registrationComplete: true,
     status: "active",
-    offerSentStatus: { $ne: "manual_admin_addition" },
   })
-    .select("_id name email internId badge domain")
-    .sort({ name: 1 })
+    .select("_id name email internId badge domain offerSentStatus")
+    .sort({ domain: 1, name: 1, _id: 1 })
     .lean();
+
+  return interns.map((intern) => ({
+    ...intern,
+    isManuallyAdded: intern.offerSentStatus === "manual_admin_addition",
+  }));
 }
 
 export async function calculateAttendancePercentages(internObjectIds = []) {

@@ -750,7 +750,15 @@ export default function Manage({ user }) {
 
     try {
       const response = await api(`/projects/assignments/eligible/${group._id}`);
-      setProjectEligibleInterns(response.interns || []);
+      // Defensively hide manually added accounts even if an older backend
+      // response or cached payload still contains them.
+      setProjectEligibleInterns(
+        (response.interns || []).filter(
+          (intern) =>
+            intern.offerSentStatus !== "manual_admin_addition" &&
+            intern.isManuallyAdded !== true,
+        ),
+      );
     } catch (error) {
       setProjectEligibleError(error.message || "Unable to load this group's interns.");
       toast(error.message || "Unable to load this group's interns.", "error");
@@ -1815,7 +1823,7 @@ export default function Manage({ user }) {
                       checked={projectAssignMode === "all"}
                       onChange={() => setProjectAssignMode("all")}
                     />
-                    <span><strong>Assign ALL</strong><small>Assign a domain-matched project to every active intern in this group, including manually added interns.</small></span>
+                    <span><strong>Assign ALL</strong><small>Assign a domain-matched project to every eligible registered intern in this group. Manually added accounts are excluded.</small></span>
                   </label>
                   <label className={`${styles.projectAssignModeCard} ${projectAssignMode === "selected" ? styles.projectAssignModeActive : ""}`}>
                     <input
@@ -1825,7 +1833,7 @@ export default function Manage({ user }) {
                       checked={projectAssignMode === "selected"}
                       onChange={() => setProjectAssignMode("selected")}
                     />
-                    <span><strong>Assign selected</strong><small>Select the specific active interns who should receive projects.</small></span>
+                    <span><strong>Assign selected</strong><small>Select specific eligible registered interns who should receive projects. Manually added accounts are excluded.</small></span>
                   </label>
                 </div>
 
@@ -1841,7 +1849,7 @@ export default function Manage({ user }) {
                 </div>
 
                 <div className={styles.projectInternListHeader}>
-                  <div><strong>Eligible interns</strong><small>Registered and manually added active group members are included.</small></div>
+                  <div><strong>Eligible interns</strong><small>Only active registered interns are listed. Manually added accounts are excluded.</small></div>
                   <span>{projectEligibleInterns.length}</span>
                 </div>
 
@@ -1859,8 +1867,8 @@ export default function Manage({ user }) {
                   <>
                     {projectAssignMode === "all" ? (
                       <div className={styles.projectAssignAllNote}>
-                        <strong>{projectEligibleInterns.length} active intern(s) will be processed.</strong>
-                        <span>All listed interns are included, including manually added accounts tagged "Added". Interns without a configured active project domain will be reported as skipped.</span>
+                        <strong>{projectEligibleInterns.length} eligible registered intern(s) will be processed.</strong>
+                        <span>Manually added accounts are excluded. Interns without a configured active project domain will be reported as skipped.</span>
                       </div>
                     ) : null}
                     <div className={styles.projectInternList}>
@@ -1880,7 +1888,6 @@ export default function Manage({ user }) {
                             </span>
                             <span className={styles.projectInternMeta}>
                               <span className={styles.projectDomainTag}>{intern.domain || "Domain not set"}</span>
-                              {intern.isManuallyAdded ? <span className={styles.projectAddedTag}>Added</span> : null}
                             </span>
                           </>
                         );
